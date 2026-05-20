@@ -19,7 +19,9 @@
         <button class="sidebarButton" id ="savingIndicator" onclick="toggleSaving()"><img  src="assets/images/saving_disabled.png" alt="Saving" style="width:40px; height:40px;"></button>
         <button class="sidebarButton" id ="loadButton" onclick="loadSaveFile()"><img  src="assets/images/load_button_2.png" alt="Load Save" style="width:40px; height:40px;"></button>
         <button class="sidebarButton" id ="timetravelButton" onclick="travelInTime()"><img  src="assets/images/time_travel.png" alt="Travel in Time" style="width:40px; height:40px;"></button>
+        <button class="sidebarButton" id ="datapackButton" onclick="openDatapacks()" title="Datapacks"><span style="font-size:11px; font-weight:bold; line-height:1.2;">DATA<br>PACK</span></button>
     </div>
+    <input type="file" id="logopackFileInput" accept=".txt" style="display:none;" onchange="handleLogopackUpload(event)">
 
     <div id="FlagGrid">
         <img src="assets/images/flags/germany.png" alt="de" class="Flag" onclick="showInfo(this, 'Germany')">

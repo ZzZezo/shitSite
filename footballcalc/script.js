@@ -2684,6 +2684,7 @@ function loadFromStorage() {
     document.getElementById('savingIndicator').style.display = "none";
     document.getElementById('loadButton').style.display = "none";
     document.getElementById('timetravelButton').style.display = "none";
+    document.getElementById('datapackButton').style.display = "none";
     if (activeLeague) {
         if (activeLeague instanceof League) {
             showMatches(activeLeague.name);
@@ -2693,6 +2694,7 @@ function loadFromStorage() {
         }
     }
 
+    applyLogosFromStorage();
     console.log("Game state loaded successfully!");
 }
 
@@ -3504,6 +3506,105 @@ function travelInTime() {
     createPopup("Travel in Time", "Select a year to travel to", 1, ["Done"], [function () {closePopup();}], [yearDisplay,sliderContainer]);
 }
 
+function openDatapacks() {
+    const stored = localStorage.getItem("FBC_logopack");
+    let logoCount = 0;
+    if (stored) {
+        try { logoCount = Object.keys(JSON.parse(stored)).length; } catch {}
+    }
+    const statusDiv = document.createElement('div');
+    statusDiv.style.cssText = "text-align:center; margin-bottom:8px; font-size:13px;";
+    statusDiv.innerText = logoCount > 0 ? `Logos loaded: ${logoCount}` : "No logopack loaded";
+
+    createPopup("Datapacks", "Upload a .txt logopack to add club logos.", 2,
+        ["Upload Logopack", "Download Template"],
+        [
+            function() { closePopup(); document.getElementById('logopackFileInput').click(); },
+            function() { downloadLogoTemplate(); }
+        ],
+        [statusDiv]
+    );
+    const dlBtn = document.querySelectorAll('#popup .popup-button')[1];
+    if (dlBtn) { dlBtn.innerText = "Download Template"; dlBtn.style.whiteSpace = "nowrap"; dlBtn.style.padding = "5px 10px"; dlBtn.style.marginLeft = "10px"; }
+}
+
+function handleLogopackUpload(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = function(e) {
+        const { logoMap, skippedEmpty, total } = parseLogopack(e.target.result);
+        const count = Object.keys(logoMap).length;
+        if (total === 0) {
+            createPopup("Logopack Error", "File appears empty or only has comments.\nFormat: ClubName=\"url\"", 1, ["OK"], [closePopup]);
+            return;
+        }
+        if (count === 0) {
+            createPopup("Logopack Error", `Found ${total} line(s) but all URLs were empty.\nFill in the URLs in your file first.`, 1, ["OK"], [closePopup]);
+            return;
+        }
+        localStorage.setItem("FBC_logopack", JSON.stringify(logoMap));
+        applyLogos(logoMap);
+        createPopup("Logopack Loaded", `${count} logo(s) loaded successfully!`, 1, ["OK"], [closePopup]);
+    };
+    reader.readAsText(file);
+    event.target.value = "";
+}
+
+function parseLogopack(text) {
+    const logoMap = {};
+    let skippedEmpty = 0;
+    let total = 0;
+    // Strip UTF-8 BOM if present (added by Windows Notepad etc.)
+    const cleaned = text.charCodeAt(0) === 0xFEFF ? text.slice(1) : text;
+    for (const line of cleaned.split('\n')) {
+        const trimmed = line.trim();
+        if (!trimmed || trimmed.startsWith('#')) continue;
+        // Allow optional spaces around =, optional closing quote, or no quotes at all
+        const match = trimmed.match(/^(.+?)\s*=\s*"([^"]*)"?\s*$/) ||
+                      trimmed.match(/^(.+?)\s*=\s*(\S+)\s*$/);
+        if (match) {
+            total++;
+            const name = match[1].trim();
+            const url = match[2].trim();
+            if (url) logoMap[name] = url;
+            else skippedEmpty++;
+        }
+    }
+    return { logoMap, skippedEmpty, total };
+}
+
+function applyLogos(logoMap) {
+    if (!logosEnabled) return;
+    const allClubs = [...dClubs, ...clPool, ...elPool, ...colPool,
+                      ...realChampionsLeagueClubs, ...realEuropaLeagueClubs, ...realConferenceLeagueClubs];
+    for (const [name, url] of Object.entries(logoMap)) {
+        const club = allClubs.find(c => c.name === name);
+        if (club) club.logoURL = url;
+    }
+}
+
+function applyLogosFromStorage() {
+    const stored = localStorage.getItem("FBC_logopack");
+    if (!stored) return;
+    try {
+        applyLogos(JSON.parse(stored));
+    } catch {}
+}
+
+function downloadLogoTemplate() {
+    const clubNames = dClubs.map(c => c.name);
+    let content = "# Football Calculator Logopack\n# Format: ClubName=\"https://url-to-logo.png\"\n# Include only the clubs you want.\n\n";
+    for (const name of clubNames) {
+        content += `${name}=""\n`;
+    }
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([content], { type: 'text/plain' }));
+    a.download = 'logos_template.txt';
+    a.click();
+    URL.revokeObjectURL(a.href);
+}
+
 //list all the winners of a trophy
 function showTrophyWinners(trophyName){
     let trophyWinnersList = trophyWinners[trophyName];
@@ -3619,6 +3720,7 @@ function startGame() {
     document.getElementById('savingIndicator').style.display = "none";
     document.getElementById('loadButton').style.display = "none";
     document.getElementById('timetravelButton').style.display = "none";
+    document.getElementById('datapackButton').style.display = "none";
     updateDropdownOptions();
 
     // Initialize the calendar with the loaded leagues and cups
@@ -3668,6 +3770,7 @@ dropdown.addEventListener('change', function() {
 window.onload = function exampleFunction() {
     loadedLeagues = [];
     loadedCups = [];
+    applyLogosFromStorage();
 
     // Set up the real participants for the first season
     const clLeague = dLeagues.find(l => l.name === "Champions League");
