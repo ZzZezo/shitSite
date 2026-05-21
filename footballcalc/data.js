@@ -1,287 +1,287 @@
 dClubs = [
-    new Club("Bayern", 977),
-    new Club("Leipzig", 872),
-    new Club("Frankfurt", 886),
-    new Club("Leverkusen", 950),
-    new Club("Dortmund", 938),
-    new Club("Freiburg", 850),
-    new Club("U. Berlin", 813),
-    new Club("Stuttgart", 840),
-    new Club("Mönchengladbach", 827),
-    new Club("Bremen", 848),
-    new Club("Augsburg", 820),
-    new Club("Heidenheim", 790),
-    new Club("Mainz", 864),
-    new Club("Wolfsburg", 837),
-    new Club("St. Pauli", 798),
-    new Club("Hoffenheim", 817),
-    new Club("Kiel", 774),
-    new Club("Bochum", 774),
-    //above is Bundesliga (18 Teams, 0-17)
-    //below is LaLiga (20 Teams, 18-37)
-    new Club("Barcelona", 995),
-    new Club("R. Madrid", 979),
-    new Club("A. Madrid", 943),
-    new Club("Villareal", 903),
-    new Club("Osasuna", 857),
-    new Club("Atl. Bilbao", 896),
-    new Club("R. Betis", 876),
-    new Club("Mallorca", 827),
-    new Club("R. Vallecano", 840),
-    new Club("Celte de Vigo", 857),
-    new Club("R. Sociedad", 810),
-    new Club("Girona", 820),
-    new Club("Sevilla", 860),
-    new Club("Alaves", 835),
-    new Club("Leganes", 808),
-    new Club("Getafe", 820),
-    new Club("Espanyol Barcelona", 826),
-    new Club("Palmas", 785),
-    new Club("Valladolid", 737),
-    new Club("Valencia", 868),
-    //above is LaLiga (20 Teams, 18-37)
-    //below is Premier League (20 Teams, 38-57)
-    new Club("Liverpool", 978),
-    new Club("Manchester C.", 960),
-    new Club("Nottingham", 886),
-    new Club("Chelsea", 927),
-    new Club("Arsenal", 976),
-    new Club("Aston V.", 932),
-    new Club("Tottenham", 874),
-    new Club("Brighton", 908),
-    new Club("Fulham", 865),
-    new Club("Bournemouth", 883),
-    new Club("Newcastle", 936),
-    new Club("Brentford", 876),
-    new Club("Manchester U.", 894),
-    new Club("West Hammers", 853),
-    new Club("Leicester", 783),
-    new Club("Everton", 872),
-    new Club("Southampton", 754),
-    new Club("Wolves", 854),
-    new Club("Ipswich", 782),
-    new Club("Crystal Palace", 903),
-    //above is Premier League (20 Teams, 38-57)
-    //below is Serie A (20 Teams, 58-77)
-    new Club("Napoli", 912),
-    new Club("I. Milan", 990),
-    new Club("A. Bergamo", 917),
-    new Club("Fiorentina", 868),
-    new Club("L. Rom", 896),
-    new Club("Juventus", 900),
-    new Club("Milan", 904),
-    new Club("Udine", 806),
-    new Club("Bologna", 893),
-    new Club("Torino", 836),
-    new Club("Empoli", 782),
-    new Club("Roma", 904),
-    new Club("Verona", 780),
-    new Club("Como", 820),
-    new Club("Genoa", 815),
-    new Club("Parma", 783),
-    new Club("Cagliari", 787),
-    new Club("Monza", 753),
-    new Club("Venezia", 768),
-    new Club("Lecce", 765),
-    //above is Serie A (20 Teams, 58-77)
-    //below is 1. HNL (10 Teams, 78-87)
-    new Club("H. Split", 781), //TORCIDA <3
-    new Club("Rijeka", 771),
-    new Club("D. Zagreb", 803),
-    new Club("Osijek", 722),
-    new Club("Varazdin", 701),
-    new Club("Istra", 689),
-    new Club("Sibenik", 637),
-    new Club("Gorica", 666),
-    new Club("Koprivinica", 622),
-    new Club("L. Zagreb", 690),
-    //above is 1. HNL (10 Teams, 78-87)
-    //below is 2. Buli (18 Teams, 88-105)
-    new Club("Düsseldorf", 763),
-    new Club("Karlsruhe", 775), //KSC FOR EVER <3
-    new Club("Hannover", 746),
-    new Club("Paderborn", 761),
-    new Club("Hamburg", 789),
-    new Club("Elversberg", 762),
-    new Club("Nürnberg", 723),
-    new Club("Köln", 791),
-    new Club("Magdeburg", 741),
-    new Club("Kaiserslautern", 743),
-    new Club("Hertha", 739),
-    new Club("Darmstadt", 733),
-    new Club("Fürth", 708),
-    new Club("Schalke", 711),
-    new Club("Braunschweig", 704),
-    new Club("Münster", 715),
-    new Club("Ulm", 697),
-    new Club("Regensburg", 666),
-    //above is 2. Buli (18 Teams, 88-105)
-    //below is Ligue 1 (18 Teams, 106-123)
-    new Club("Paris SG", 1000),
-    new Club("Monaco", 920),
-    new Club("Marseille", 876),
-    new Club("Lille", 882),
-    new Club("Lyon", 876),
-    new Club("Nice", 850),
-    new Club("Reims", 778),
-    new Club("Lens", 780),
-    new Club("Auxerre", 804),
-    new Club("Toulouse", 814),
-    new Club("Straßburg", 863),
-    new Club("Brest", 833),
-    new Club("Rennes", 827),
-    new Club("Nantes", 783),
-    new Club("Angers", 766),
-    new Club("Saint-Etienne", 752),
-    new Club("Le Havre", 761),
-    new Club("Montpellier", 730),
-    //above is Ligue 1 (18 Teams, 106-123)
-    //below is 3. Bundesliga (20 Teams, 124-143)
-    new Club("Sandhausen", 597),
-    new Club("Bielefeld", 735),
-    new Club("Dresden", 708),
-    new Club("Saarbrücken", 683),
-    new Club("Cottbus", 651),
-    new Club("Aue", 637),
-    new Club("Wiesbaden", 658),
-    new Club("Ingolstadt", 662),
-    new Club("V. Köln", 664),
-    new Club("1860", 654),
-    new Club("Dortmund II", 625),
-    new Club("Aachen", 648),
-    new Club("Mannheim", 642),
-    new Club("Verl", 672),
-    new Club("Rostock", 673),
-    new Club("Essen", 672),
-    new Club("Stuttgart II", 626),
-    new Club("Hannover II", 618),
-    new Club("Unterhaching", 601),
-    new Club("Osnabrück", 651),
-    //above is 3. Bundesliga (20 Teams, 124-143)
-    //below is Eredivisie (18 Teams, 144-161)
-    new Club("PSV", 889),
-    new Club("Utrecht", 600),
-    new Club("Ajax", 900),
-    new Club("Feyenoord", 872),
-    new Club("Twente", 680),
-    new Club("Alkmaar", 720),
-    new Club("Sittard", 340),
-    new Club("NEC", 260),
-    new Club("Willem II", 360),
-    new Club("Eagles", 180),
-    new Club("Breda", 290),
-    new Club("Heerenveen", 410),
-    new Club("Groningen", 400),
-    new Club("Zwolle", 200),
-    new Club("Heracles", 240),
-    new Club("Sparta Rotterdam", 300),
-    new Club("Almere", 110),
-    new Club("Waalwijk", 130),
-    //above is Eredivisie (18 Teams, 144-161)
-    //below is Süper Lig(18 Teams, 162-179)
-    new Club("Galatasaray", 850),
-    new Club("Fenerbahce", 800),
-    new Club("Samsuns", 520),
-    new Club("Eyuupsultan", 400),
-    new Club("Besiktas", 780),
-    new Club("Göztepe", 320),
-    new Club("Sivasspor", 280),
-    new Club("Basaksehir", 600),
-    new Club("Kasimpasa", 300),
-    new Club("Konya", 320),
-    new Club("Antalya", 260),
-    new Club("Rize", 180),
-    new Club("Trabzon", 650),
-    new Club("Gazian", 140),
-    new Club("Kayseri", 180),
-    new Club("Bodrum", 100),
-    new Club("Alanya", 200),
-    new Club("Hatay", 160),
-    //above is Süper Lig(18 Teams, 162-179)
-    //below are some lower clubs from Germany (for DFB Pokal+ 3. division relegation) (18 Teams, 180-197)
-    new Club("Offenbach", 589),
-    new Club("Großaspach", 509),
-    new Club("Duisburg", 653),
-    new Club("Lotte", 567),
-    new Club("Halle", 627),
-    new Club("Jena", 599),
-    new Club("Erfurt", 586),
-    new Club("Chemnitz", 580),
-    new Club("Meppen", 612),
-    new Club("Lübeck", 611),
-    new Club("Schweinfurt", 558),
-    new Club("Bayreuth", 538),
-    new Club("Aschaffenburg", 487),
-    new Club("Würzburg", 595),
-    new Club("Trier", 500),
-    new Club("FSV Frankfurt", 504),
-    new Club("Bruchsal", 451),
-    new Club("Offenburg", 428),
-    //above are some lower clubs from Germany (for DFB Pokal+ 3. division relegation) (18 Teams, 180-197)
-    //below are 2.nd hnl (12 Teams, 198-209)
-    new Club("Bijelo Brdo", 550),
-    new Club("Vinkovci", 580),
-    new Club("Zmijavci", 520),
-    new Club("Dubrava", 500),
-    new Club("Dugopolje", 540),
-    new Club("Jarun", 560),
-    new Club("Orijent", 570),
-    new Club("Opatija", 530),
-    new Club("Rudes", 572),
-    new Club("Sesvete", 510),
-    new Club("Vukovar", 595),
-    new Club("Jurjevac", 540),
-    //above are 2.nd hnl (12 Teams, 198-209)
-    //below are 3.nd hnl (for 2. division relegation) (16 Teams, 210-225)
-    new Club("Bjelovar", 460),
-    new Club("Neretva Metkovic", 350),
-    new Club("Dugo Selo", 380),
-    new Club("Hrvace", 370),
-    new Club("Dragovoljac", 480),
-    new Club("Ploce", 360),
-    new Club("Poreč", 350),
-    new Club("Karlovac", 410),
-    new Club("Kustosija", 320),
-    new Club("Marsonia", 390),
-    new Club("Zdralovi", 340),
-    new Club("Sisak", 300),
-    new Club("Solin", 310),
-    new Club("Trnje", 310),
-    new Club("Uskok", 380),
-    new Club("Krapina", 340),
-    //above are 3.nd hnl (for 2. division relegation) (16 Teams, 210-225)
+    new Club("Bayern", 1000),
+    new Club("Leipzig", 901),
+    new Club("Frankfurt", 860),
+    new Club("Leverkusen", 916),
+    new Club("Dortmund", 930),
+    new Club("Freiburg", 886),
+    new Club("U. Berlin", 842),
+    new Club("Stuttgart", 900),
+    new Club("Mönchengladbach", 849),
+    new Club("Bremen", 836),
+    new Club("Augsburg", 850),
+    new Club("Heidenheim", 815),
+    new Club("Mainz", 866),
+    new Club("Wolfsburg", 834),
+    new Club("St. Pauli", 807),
+    new Club("Hoffenheim", 879),
+    new Club("Kiel", 778),
+    new Club("Bochum", 785),
+    //above is Bundesliga (18 Teams, 0-17) ratings updated 26
+    //below is LaLiga (20 Teams, 18-37) ratings updated 26
+    new Club("Barcelona", 973),
+    new Club("R. Madrid", 952),
+    new Club("A. Madrid", 926),
+    new Club("Villareal", 883),
+    new Club("Osasuna", 852),
+    new Club("Atl. Bilbao", 858),
+    new Club("R. Betis", 882),
+    new Club("Mallorca", 848),
+    new Club("R. Vallecano", 869),
+    new Club("Celte de Vigo", 868),
+    new Club("R. Sociedad", 862),
+    new Club("Girona", 842),
+    new Club("Sevilla", 841),
+    new Club("Alaves", 848),
+    new Club("Leganes", 769),
+    new Club("Getafe", 851),
+    new Club("Espanyol Barcelona", 841),
+    new Club("Palmas", 805),
+    new Club("Valladolid", 760),
+    new Club("Valencia", 861),
+    //above is LaLiga (20 Teams, 18-37) ratings updated 26
+    //below is Premier League (20 Teams, 38-57) ratings updated 26
+    new Club("Liverpool", 945),
+    new Club("Manchester C.", 986),
+    new Club("Nottingham", 920),
+    new Club("Chelsea", 923),
+    new Club("Arsenal", 1000),
+    new Club("Aston V.", 949),
+    new Club("Tottenham", 901),
+    new Club("Brighton", 934),
+    new Club("Fulham", 908),
+    new Club("Bournemouth", 938),
+    new Club("Newcastle", 941),
+    new Club("Brentford", 922),
+    new Club("Manchester U.", 947),
+    new Club("West Hammers", 889),
+    new Club("Leicester", 802),
+    new Club("Everton", 909),
+    new Club("Southampton", 862),
+    new Club("Wolves", 860),
+    new Club("Ipswich", 859),
+    new Club("Crystal Palace", 907),
+    //above is Premier League (20 Teams, 38-57) ratings updated 26
+    //below is Serie A (20 Teams, 58-77) ratings updated 26
+    new Club("Napoli", 907),
+    new Club("I. Milan", 947),
+    new Club("A. Bergamo", 900),
+    new Club("Fiorentina", 869),
+    new Club("L. Rom", 876),
+    new Club("Juventus", 901),
+    new Club("Milan", 906),
+    new Club("Udinese", 856),
+    new Club("Bologna", 872),
+    new Club("Torino", 847),
+    new Club("Empoli", 752),
+    new Club("Roma", 911),
+    new Club("Verona", 797),
+    new Club("Como", 900),
+    new Club("Genoa", 842),
+    new Club("Parma", 833),
+    new Club("Cagliari", 826),
+    new Club("Monza", 806),
+    new Club("Venezia", 823),
+    new Club("Lecce", 821),
+    //above is Serie A (20 Teams, 58-77) ratings updated 26
+    //below is 1. HNL (10 Teams, 78-87) ratings updated 26
+    new Club("H. Split", 857), //TORCIDA <3
+    new Club("Rijeka", 821),
+    new Club("D. Zagreb", 884),
+    new Club("Osijek", 766),
+    new Club("Varazdin", 795),
+    new Club("Istra", 782),
+    new Club("Sibenik", 570),
+    new Club("Gorica", 773),
+    new Club("Koprivinica", 767),
+    new Club("L. Zagreb", 783),
+    //above is 1. HNL (10 Teams, 78-87) ratings updated 26
+    //below is 2. Buli (18 Teams, 88-105) ratings updated 26
+    new Club("Düsseldorf", 740),
+    new Club("Karlsruhe", 790), //KSC FOR EVER <3
+    new Club("Hannover", 811),
+    new Club("Paderborn", 815),
+    new Club("Hamburg", 839),
+    new Club("Elversberg", 812),
+    new Club("Nürnberg", 782),
+    new Club("Köln", 825),
+    new Club("Magdeburg", 776),
+    new Club("Kaiserslautern", 784),
+    new Club("Hertha", 789),
+    new Club("Darmstadt", 785),
+    new Club("Fürth", 757),
+    new Club("Schalke", 808),
+    new Club("Braunschweig", 754),
+    new Club("Münster", 744),
+    new Club("Ulm", 686),
+    new Club("Regensburg", 714),
+    //above is 2. Buli (18 Teams, 88-105) ratings updated 26
+    //below is Ligue 1 (18 Teams, 106-123) ratings updated 26
+    new Club("Paris SG", 973),
+    new Club("Monaco", 882),
+    new Club("Lens", 901),
+    new Club("Marseille", 881),
+    new Club("Lille", 885),
+    new Club("Lyon", 888),
+    new Club("Strasbo   urg", 870),
+    new Club("Nice", 831),
+    new Club("Reims", 792),
+    new Club("Auxerre", 841),
+    new Club("Toulouse", 854),
+    new Club("Brest", 841),
+    new Club("Rennes", 880),
+    new Club("Nantes", 812),
+    new Club("Angers", 815),
+    new Club("Saint-Etienne", 783),
+    new Club("Le Havre", 824),
+    new Club("Montpellier", 777),
+    //above is Ligue 1 (18 Teams, 106-123) ratings updated 26
+    //below is 3. Bundesliga (20 Teams, 124-143) ratings updated 26
+    new Club("Sandhausen", 657),
+    new Club("Bielefeld", 771),
+    new Club("Dresden", 774),
+    new Club("Saarbrücken", 716),
+    new Club("Cottbus", 758),
+    new Club("Aue", 692),
+    new Club("Wiesbaden", 717),
+    new Club("Ingolstadt", 727),
+    new Club("V. Köln", 718),
+    new Club("1860", 724),
+    new Club("Dortmund II", 674),
+    new Club("Aachen", 754),
+    new Club("Mannheim", 705),
+    new Club("Verl", 749),
+    new Club("Rostock", 735),
+    new Club("Essen", 748),
+    new Club("Stuttgart II", 701),
+    new Club("Hannover II", 675),
+    new Club("Unterhaching", 695),
+    new Club("Osnabrück", 769),
+    //above is 3. Bundesliga (20 Teams, 124-143) ratings updated 26
+    //below is Eredivisie (18 Teams, 144-161) ratings updated 26
+    new Club("PSV", 899),
+    new Club("Utrecht", 811),
+    new Club("Ajax", 830),
+    new Club("Feyenoord", 840),
+    new Club("Twente", 830),
+    new Club("Alkmaar", 825),
+    new Club("Sittard", 755),
+    new Club("NEC", 815),
+    new Club("Willem II", 711),
+    new Club("Eagles", 774),
+    new Club("Breda", 733),
+    new Club("Heerenveen", 792),
+    new Club("Groningen", 781),
+    new Club("Zwolle", 758),
+    new Club("Heracles", 718),
+    new Club("Sparta Rotterdam", 767),
+    new Club("Almere", 689),
+    new Club("Waalwijk", 692),
+    //above is Eredivisie (18 Teams, 144-161) ratings updated 26
+    //below is Süper Lig(18 Teams, 162-179) ratings updated 26
+    new Club("Galatasaray", 880),
+    new Club("Fenerbahce", 875),
+    new Club("Trabzon", 828),
+    new Club("Besiktas", 824),
+    new Club("Samsuns", 809),
+    new Club("Eyuupsultan", 764),
+    new Club("Göztepe", 802),
+    new Club("Sivasspor", 674),
+    new Club("Basaksehir", 823),
+    new Club("Kasimpasa", 764),
+    new Club("Konya", 782),
+    new Club("Antalya", 740),
+    new Club("Rize", 776),
+    new Club("Gazian", 760),
+    new Club("Kayseri", 748),
+    new Club("Bodrum", 707),
+    new Club("Alanya", 775),
+    new Club("Hatay", 605),
+    //above is Süper Lig(18 Teams, 162-179) ratings updated 26
+    //below are some lower clubs from Germany (for DFB Pokal+ 3. division relegation) (18 Teams, 180-197) ratings updated 26
+    new Club("Offenbach", 649),
+    new Club("Großaspach", 685),
+    new Club("Duisburg", 746),
+    new Club("Lotte", 645),
+    new Club("Halle", 695),
+    new Club("Jena", 709),
+    new Club("Erfurt", 690),
+    new Club("Chemnitz", 668),
+    new Club("Meppen", 738),
+    new Club("Lübeck", 659),
+    new Club("Schweinfurt", 661),
+    new Club("Bayreuth", 630),
+    new Club("Aschaffenburg", 599),
+    new Club("Würzburg", 726),
+    new Club("Trier", 633),
+    new Club("FSV Frankfurt", 667),
+    new Club("Bruchsal", 522),
+    new Club("Offenburg", 454),
+    //above are some lower clubs from Germany (for DFB Pokal+ 3. division relegation) (18 Teams, 180-197) ratings updated 26
+    //below are 2.nd hnl (12 Teams, 198-209) ratings updated 26
+    new Club("Bijelo Brdo", 684),
+    new Club("Vinkovci", 705),
+    new Club("Zmijavci", 649),
+    new Club("Dubrava", 667),
+    new Club("Dugopolje", 694),
+    new Club("Jarun", 657),
+    new Club("Orijent", 678),
+    new Club("Opatija", 692),
+    new Club("Rudes", 700),
+    new Club("Sesvete", 701),
+    new Club("Vukovar", 752),
+    new Club("Jurjevac", 775),
+    //above are 2.nd hnl (12 Teams, 198-209) ratings updated 26
+    //below are 3.nd hnl (for 2. division relegation) (16 Teams, 210-225) ratings updated 26
+    new Club("Bjelovar", 540),
+    new Club("Neretva Metkovic", 541),
+    new Club("Dugo Selo", 507),
+    new Club("Hrvace", 667),
+    new Club("Dragovoljac", 517),
+    new Club("Ploce", 420),
+    new Club("Poreč", 492),
+    new Club("Karlovac", 652),
+    new Club("Neretvanac Opuzen", 458),
+    new Club("Marsonia", 513),
+    new Club("Zdralovi", 597),
+    new Club("Sisak", 568),
+    new Club("Solin", 558),
+    new Club("Trnje", 518),
+    new Club("Uskok", 539),
+    new Club("Krapina", 514),
+    //above are 3.nd hnl (for 2. division relegation) (16 Teams, 210-225) ratings updated 26
     //below are segunda division (22 Teams, 226-247)
     new Club("Zaragoza", 700),     // Real Zaragoza
     new Club("Gijon", 680),       // Sporting Gijón
-    new Club("Oviedo", 670),      // Real Oviedo
+    new Club("Oviedo", 818),      // Real Oviedo
     new Club("Eibar", 690),       // SD Eibar
     new Club("Mirandes", 550),    // CD Mirandés
     new Club("Eldense", 530),     // CD Eldense
-    new Club("Levante", 710),     // Levante UD
-    new Club("Santander", 660),   // Racing Santander
+    new Club("Levante", 848),     // Levante UD
+    new Club("Santander", 817),   // Racing Santander
     new Club("Castellon", 620),   // CD Castellón
     new Club("Cordoba", 650),     // Córdoba CF
-    new Club("Deportivo", 720),   // Deportivo La Coruña
-    new Club("Malaga", 730),      // Málaga CF
+    new Club("Deportivo", 809),   // Deportivo La Coruña
+    new Club("Malaga", 812),      // Málaga CF
     new Club("Huesca", 640),      // SD Huesca
     new Club("Tenerife", 670),    // CD Tenerife
     new Club("Cartagena", 610),   // FC Cartagena
     new Club("Ferrol", 600),      // Racing Club Ferrol
     new Club("Albacete", 680),    // Albacete Balompié
     new Club("Burgos", 630),      // Burgos CF
-    new Club("Elche", 700),       // Elche CF
-    new Club("Almeria", 700),      
+    new Club("Elche", 839),       // Elche CF
+    new Club("Almeria", 808),      
     new Club("Granada", 700),       
     new Club("Cadiz", 700),       
     //above are segunda division (22 Teams, 226-247)
     //below is english championchip (2.nd league) (24 Teams, 248-271)
-    new Club("Leeds", 780),
-    new Club("Sheffield U.", 760),
-    new Club("Burnley", 770),
-    new Club("Sunderland", 750),
-    new Club("Coventry", 740),
-    new Club("West Bromwich", 730),
-    new Club("Bristol City", 720),
+    new Club("Leeds", 909),
+    new Club("Sheffield U.", 822),
+    new Club("Burnley", 851),
+    new Club("Sunderland", 893),
+    new Club("Coventry", 871),
+    new Club("West Bromwich", 807),
+    new Club("Bristol City", 810),
     new Club("Blackburn", 710),
     new Club("Middlesbrough", 740),
     new Club("Watford", 700),
@@ -327,14 +327,14 @@ dClubs = [
     new Club("Shrewsbury", 330),
     //above is english league one (3rd league) (24 Teams, 272-295)
     //Below is Serie B (20 Teams, 296-315)
-    new Club("Sassuolo", 650),
-    new Club("Pisa", 640),
-    new Club("Spezia", 630),
-    new Club("Catanzaro", 620),
-    new Club("Cremonese", 610),
-    new Club("Cesena", 600),
+    new Club("Sassuolo", 847),
+    new Club("Pisa", 787),
+    new Club("Spezia", 747),
+    new Club("Catanzaro", 785),
+    new Club("Cremonese", 819),
+    new Club("Cesena", 744),
     new Club("Stabia", 590),
-    new Club("Palermo", 580),
+    new Club("Palermo", 800),
     new Club("Bari", 570),
     new Club("Modena", 560),
     new Club("Cittadella", 550),
@@ -342,7 +342,7 @@ dClubs = [
     new Club("Reggiana", 530),
     new Club("Brescia", 520),
     new Club("Sampdoria", 510),
-    new Club("Sudtirol", 500),
+    new Club("Südtirol", 745),
     new Club("Mantova", 490),
     new Club("Frosinone", 480),
     new Club("Salernitana", 470),
@@ -371,12 +371,12 @@ dClubs = [
     new Club("Clodiense", 260),
     //above is Serie C (20 Teams, 316-335)
     //below is ligue 2 (18 Teams, 336-353)
-    new Club("Lorient", 650),
-    new Club("Paris FC", 782),
-    new Club("Dunkerque", 630),
-    new Club("Metz", 620),
-    new Club("Guingamp", 610),
-    new Club("Annecy", 600),
+    new Club("Lorient", 843),
+    new Club("Paris FC", 846),
+    new Club("Dunkerque", 764),
+    new Club("Metz", 782),
+    new Club("Guingamp", 749),
+    new Club("Annecy", 778),
     new Club("Lavallois", 590),
     new Club("Grenoble", 580),
     new Club("Bastia", 570),
@@ -453,8 +453,8 @@ dClubs = [
     new Club("Sariyer", 300),
     //above is 1. Lig (Turkey, second tier) (20 Teams, 388-407)
     //below are additional teams (no league) that ever got promoted into a playable league nd before didnt exist in database
-    new Club("Hoffenheim II", 600),
-    new Club("Havelse", 100)
+    new Club("Hoffenheim II", 646),
+    new Club("Havelse", 689)
 ]
 
 dLeagues=[
@@ -506,68 +506,68 @@ dTournaments = [
     new Cup("Coupe de France", [...dLeagues[15].clubs, ...dLeagues[16].clubs, ...dLeagues[17].clubs].slice(0, 32), false, "France"),
 ];
 
-clPool = [
-    new Club("Porto", 800), new Club("Benfica", 920), new Club("Sporting CP", 880), // Portugal
-    new Club("Zenit", 770), new Club("Spartak Moscow", 850), new Club("CSKA Moscow", 860), // Russia
-    new Club("Salzburg", 780), new Club("Rapid Wien", 820), // Austria
-    new Club("Shakhtar Donetsk", 730), new Club("Dynamo Kyiv", 870), // Ukraine
-    new Club("Club Brugge", 740), new Club("Anderlecht", 830), // Belgium
-    new Club("Celtic", 820), new Club("Rangers", 850), // Scotland
-    new Club("Olympiacos", 730), new Club("PAOK", 820), // Greece
-    new Club("Crvena Zvezda", 770), new Club("Partizan", 860), // Serbia
-    new Club("Ludogorets", 740), new Club("Levski Sofia", 810), // Bulgaria
-    new Club("Slovan Bratislava", 730), // Slovakia
-    new Club("Ferencváros", 720), // Hungary
-    new Club("Maribor",710), // Slovenia
-    new Club("Dinamo Minsk", 700), // Belarus
-    new Club("Sheriff Tiraspol", 690), // Moldova
-    new Club("HJK Helsinki", 680), // Finland
-    new Club("Rosenborg", 700), // Norway
-    new Club("Midtjylland", 770), // Denmark
-    new Club("Malmo FF", 740) // Sweden
+clPool = [ //ratings updated 26
+    new Club("Porto", 908), new Club("Benfica", 922), new Club("Sporting CP", 927), // Portugal
+    new Club("Zenit", 817), new Club("Spartak Moscow", 789), new Club("CSKA Moscow", 783), // Russia
+    new Club("Salzburg", 797), new Club("Sturm Graz", 814), // Austria
+    new Club("Shakhtar Donetsk", 834), new Club("Dynamo Kyiv", 797), // Ukraine
+    new Club("Club Brugge", 915), new Club("Anderlecht", 823), // Belgium
+    new Club("Celtic", 840), new Club("Rangers", 821), // Scotland
+    new Club("Olympiacos", 873), new Club("PAOK", 852), // Greece
+    new Club("Crvena Zvezda", 845), new Club("Partizan", 768), // Serbia
+    new Club("Ludogorets", 794), new Club("Levski Sofia", 810), // Bulgaria
+    new Club("Slovan Bratislava", 798), // Slovakia
+    new Club("Ferencváros", 846), // Hungary
+    new Club("Maribor",762), // Slovenia
+    new Club("Dinamo Minsk", 734), // Belarus
+    new Club("Sheriff Tiraspol", 736), // Moldova
+    new Club("HJK Helsinki", 724), // Finland
+    new Club("Bodo/Glimt", 890), // Norway
+    new Club("Midtjylland", 874), // Denmark
+    new Club("Malmo FF", 793) // Sweden
 ];
 
-elPool = [
-    new Club("Braga", 800), new Club("Vitória Guimarães", 780), // Portugal
-    new Club("Lokomotiv Moscow", 790), new Club("Krasnodar", 780), // Russia
-    new Club("LASK", 760), new Club("Sturm Graz", 750), // Austria
-    new Club("Metalist Kharkiv", 770), new Club("Zorya Luhansk", 760), // Ukraine
-    new Club("Gent", 760), new Club("Standard Liège", 750), // Belgium
-    new Club("Hibernian", 740), new Club("Hearts", 730), // Scotland
-    new Club("Panathinaikos", 760), new Club("AEK Athens", 750), // Greece
-    new Club("BATE Borisov", 720), // Belarus
-    new Club("Beograd", 680), new Club("Vojvodina", 750), // Serbia
-    new Club("CSKA Sofia", 760), new Club("Beroe", 740), // Bulgaria
-    new Club("DAC Dunajská Streda", 750), // Slovakia
-    new Club("Zrinjski Mostar", 730), //Bosnia
-    new Club("Újpest", 740), new Club("Debrecen", 720), // Hungary
-    new Club("Olimpija Ljubljana", 730), new Club("Domžale", 710), // Slovenia
-    new Club("Floresti", 690), new Club("Petroclub", 790), // Moldova
-    new Club("KuPS", 720), new Club("Seinäjoki", 700), // Finland
-    new Club("Molde", 750), new Club("Vålerenga", 720), // Norway
-    new Club("Copenhagen", 770), new Club("Odense", 760), // Denmark
-    new Club("Djurgårdens IF", 750), new Club("Hammarby", 740) // Sweden
+elPool = [ //ratings updated 26
+    new Club("Braga", 874), new Club("Vitória Guimarães", 811), // Portugal
+    new Club("Lokomotiv Moscow", 776), new Club("Krasnodar", 815), // Russia
+    new Club("LASK", 813), new Club("Rapid Wien", 759), // Austria
+    new Club("Metalist Kharkiv", 734), new Club("Zorya Luhansk", 731), // Ukraine
+    new Club("Gent", 813), new Club("Standard Liège", 825), // Belgium
+    new Club("Hibernian", 780), new Club("Hearts", 809), // Scotland
+    new Club("Panathinaikos", 833), new Club("AEK Athens", 861), // Greece
+    new Club("BATE Borisov", 660), // Belarus
+    new Club("Beograd", 715), new Club("Vojvodina", 765), // Serbia
+    new Club("CSKA Sofia", 777), new Club("Beroe", 689), // Bulgaria
+    new Club("DAC Dunajská Streda", 770), // Slovakia
+    new Club("Zrinjski Mostar", 775), //Bosnia
+    new Club("Újpest", 751), new Club("Debrecen", 779), // Hungary
+    new Club("Olimpija Ljubljana", 764), new Club("Domžale", 683), // Slovenia
+    new Club("Floresti", 583), new Club("Petroclub", 738), // Moldova
+    new Club("KuPS", 754), new Club("Seinäjoki", 708), // Finland
+    new Club("Molde", 804), new Club("Vålerenga", 774), // Norway
+    new Club("Copenhagen", 844), new Club("Odense", 782), // Denmark
+    new Club("Djurgårdens IF", 809), new Club("Hammarby", 825) // Sweden
 ];
 
-colPool = [
-    new Club("Famalicão", 700), new Club("Arouca", 690), // Portugal
-    new Club("Rostov", 710), new Club("Rubin Kazan", 700), // Russia
-    new Club("Austria Wien", 720), new Club("Wolfsberger AC", 710), // Austria
-    new Club("Vorskla Poltava", 690), new Club("Dnipro-1", 680), // Ukraine
-    new Club("Antwerp", 700), new Club("Genk", 690), // Belgium
-    new Club("Aberdeen", 680), new Club("Motherwell", 670), // Scotland
-    new Club("Aris Thessaloniki", 690), new Club("Asteras Tripolis", 680), // Greece
-    new Club("Sheriff Tiraspol", 670), new Club("Zimbru Chișinău", 660), // Moldova
-    new Club("Radnički Niš", 680), new Club("Čukarički", 670), // Serbia
-    new Club("CSKA 1948", 690), new Club("Slavia Sofia", 680), // Bulgaria
-    new Club("Zlaté Moravce", 670), new Club("Trenčín", 660), // Slovakia
-    new Club("Paksi FC", 680), new Club("Mezőkövesd", 660), // Hungary
-    new Club("Celje", 670), new Club("Koper", 660), // Slovenia
-    new Club("Petrocub Hîncești", 680), new Club("Milsami Orhei", 660), // Moldova
-    new Club("SJK Seinäjoki", 680), new Club("Inter Turku", 660), // Finland
-    new Club("Kristiansund", 690), new Club("Sarpsborg 08", 670), // Norway
-    new Club("Viborg", 690), new Club("Silkeborg", 670), // Denmark
-    new Club("IFK Norrköping", 690), new Club("Kalmar FF", 670) // Sweden
+colPool = [ //ratings updated 26
+    new Club("Famalicão", 837), new Club("Arouca", 803), // Portugal
+    new Club("Rostov", 733), new Club("Rubin Kazan", 748), // Russia
+    new Club("Austria Wien", 778), new Club("Wolfsberger AC", 764), // Austria
+    new Club("Polissya", 768), new Club("Cherkasy", 748), // Ukraine
+    new Club("Antwerp", 800), new Club("Genk", 841), // Belgium
+    new Club("Aberdeen", 725), new Club("Motherwell", 773), // Scotland
+    new Club("Aris Thessaloniki", 793), new Club("Asteras Tripolis", 738), // Greece
+    new Club("Zimbru", 721), new Club("Milsami", 669), // Moldova
+    new Club("Radnički Niš", 697), new Club("Čukarički", 712), // Serbia
+    new Club("CSKA 1948", 761), new Club("Slavia Sofia", 693), // Bulgaria
+    new Club("Trnava", 765), new Club("Zilnia", 755), // Slovakia
+    new Club("Paksi FC", 787), new Club("Mezőkövesd", 674), // Hungary
+    new Club("Celje", 808), new Club("Koper", 789), // Slovenia
+    new Club("Politehnica", 564), new Club("Balti", 607), // Moldova
+    new Club("Ilves", 735), new Club("Inter Turku", 755), // Finland
+    new Club("Kristiansund", 762), new Club("Sarpsborg 08", 775), // Norway
+    new Club("Viborg", 805), new Club("Silkeborg", 782), // Denmark
+    new Club("IFK Norrköping", 693), new Club("Kalmar FF", 743) // Sweden
 ];
 
 
@@ -606,7 +606,7 @@ realChampionsLeagueClubs = [
     clPool.find(c => c.name === "Slovan Bratislava"), // Slovan Bratislava
     new Club("Sparta Prague", 820), // Not in dClubs or clPool
     clPool.find(c => c.name === "Sporting CP"), // Sporting CP
-    elPool.find(c => c.name === "Sturm Graz"), // Sturm Graz
+    clPool.find(c => c.name === "Sturm Graz"), // Sturm Graz
     dClubs.find(c => c.name === "Stuttgart"), // VfB Stuttgart
     new Club("Young Boys", 800) // Not in dClubs or clPool
 ].filter(Boolean); // Remove any undefined entries
@@ -618,7 +618,7 @@ realEuropaLeagueClubs = [
     dClubs.find(c => c.name === "Atl. Bilbao"), // Athletic Club
     dClubs.find(c => c.name === "Alkmaar"), // AZ Alkmaar
     dClubs.find(c => c.name === "Besiktas"), // Beşiktaş
-    new Club("Bodø/Glimt", 780), // Not in dClubs or elPool
+    clPool.find(c => c.name === "Bodo/Glimt"), // Bodo Glimt
     elPool.find(c => c.name === "Braga"), // Braga
     clPool.find(c => c.name === "Dynamo Kyiv"), // Dynamo Kyiv
     dClubs.find(c => c.name === "Frankfurt"), // Eintracht Frankfurt
@@ -684,7 +684,7 @@ realConferenceLeagueClubs = [
     elPool.find(c => c.name === "Panathinaikos"), // Panathinaikos
     new Club("Pafos", 690), // Not in dClubs or colPool
     colPool.find(c => c.name === "Petrocub Hîncești"), // Petrocub Hîncești
-    clPool.find(c => c.name === "Rapid Wien"), // Rapid Wien
+    elPool.find(c => c.name === "Rapid Wien"), // Rapid Wien
     new Club("Shamrock Rovers", 680), // Not in dClubs or colPool
     new Club("The New Saints", 660), // Not in dClubs or colPool
     elPool.find(c => c.name === "Vitória Guimarães") // Vitória SC
