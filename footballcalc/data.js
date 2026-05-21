@@ -123,7 +123,7 @@ dClubs = [
     new Club("Marseille", 881),
     new Club("Lille", 885),
     new Club("Lyon", 888),
-    new Club("Strasbo   urg", 870),
+    new Club("Strasbourg", 870),
     new Club("Nice", 831),
     new Club("Reims", 792),
     new Club("Auxerre", 841),
