@@ -285,7 +285,7 @@ function updateDayBadges() {
     }
 
     //1milcasino
-    casinoStats = localStorage.getItem("holymoly_luckgame_v2");
+    casinoStats = localStorage.getItem("holymoly_luckgame");
     spentCoins = JSON.parse(casinoStats).totalSpent;
     if(spentCoins >= 1000000){
         const badgeElement = document.getElementById("1milcasino");
