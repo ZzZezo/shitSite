@@ -283,6 +283,18 @@ function updateDayBadges() {
             triggerBadgeAnimation(badgeElement);
         }
     }
+
+    //1milcasino
+    casinoStats = localStorage.getItem("holymoly_luckgame_v2");
+    spentCoins = JSON.parse(casinoStats).totalSpent;
+    if(spentCoins >= 1000000){
+        const badgeElement = document.getElementById("1milcasino");
+        if (badgeElement && badgeElement.style.display !== "block") {
+            badgeElement.style.display = "block";
+            saveBadge("1milcasino","VERIFIED GAMBLING ADDICT", "Lose over 1 million coins gambling...\n\nnichtbruno.de/luckgame/index.html");
+            triggerBadgeAnimation(badgeElement);
+        }
+    }
 }
 
 function triggerBadgeAnimation(badgeElement) {
