@@ -454,7 +454,8 @@ dClubs = [
     //above is 1. Lig (Turkey, second tier) (20 Teams, 388-407)
     //below are additional teams (no league) that ever got promoted into a playable league nd before didnt exist in database
     new Club("Hoffenheim II", 646),
-    new Club("Havelse", 689)
+    new Club("Havelse", 689),
+    new Club("F. Köln", 689),
 ]
 
 dLeagues=[
@@ -765,6 +766,168 @@ function onStartYearUpdated(year){
             dLeagues[8].replaceClub(dClubs.find(c => c.name === "Oviedo"), dClubs.find(c => c.name === "Valladolid"));
         //PREMIER LEAGUE
         dClubs.find(c => c.name === "Liverpool").addTrophy(dLeagues[9].name+" Champion", 25);
+            //relegations
+            dLeagues[9].replaceClub(dClubs.find(c => c.name === "Southampton"), dClubs.find(c => c.name === "Leeds"));
+            dLeagues[9].replaceClub(dClubs.find(c => c.name === "Leicester"), dClubs.find(c => c.name === "Burnley"));
+            dLeagues[9].replaceClub(dClubs.find(c => c.name === "Ipswich"), dClubs.find(c => c.name === "Sunderland"));
+        //CHAMPIONSHIP
+        dClubs.find(c => c.name === "Leeds").addTrophy(dLeagues[10].name+" Champion", 25);
+            //promotions
+            dLeagues[10].replaceClub(dClubs.find(c => c.name === "Leeds"), dClubs.find(c => c.name === "Southampton"));
+            dLeagues[10].replaceClub(dClubs.find(c => c.name === "Burnley"), dClubs.find(c => c.name === "Leicester"));
+            dLeagues[10].replaceClub(dClubs.find(c => c.name === "Sunderland"), dClubs.find(c => c.name === "Ipswich"));
+            //relegations
+            dLeagues[10].replaceClub(dClubs.find(c => c.name === "Plymouth"), dClubs.find(c => c.name === "Birmingham"));
+            dLeagues[10].replaceClub(dClubs.find(c => c.name === "QPR"), dClubs.find(c => c.name === "Wrexham"));
+            dLeagues[10].replaceClub(dClubs.find(c => c.name === "Luton"), dClubs.find(c => c.name === "Stockport"));
+        //LEAGUE ONE
+        dClubs.find(c => c.name === "Birmingham").addTrophy(dLeagues[11].name+" Champion", 25);
+            //promotions
+            dLeagues[11].replaceClub(dClubs.find(c => c.name === "Birmingham"), dClubs.find(c => c.name === "Plymouth"));
+            dLeagues[11].replaceClub(dClubs.find(c => c.name === "Wrexham"), dClubs.find(c => c.name === "QPR"));
+            dLeagues[11].replaceClub(dClubs.find(c => c.name === "Stockport"), dClubs.find(c => c.name === "Luton"));
+        //SERIE A
+        dClubs.find(c => c.name === "Napoli").addTrophy(dLeagues[12].name+" Champion", 25);
+            //relegations
+            dLeagues[12].replaceClub(dClubs.find(c => c.name === "Empoli"), dClubs.find(c => c.name === "Sassuolo"));
+            dLeagues[12].replaceClub(dClubs.find(c => c.name === "Venezia"), dClubs.find(c => c.name === "Pisa"));
+            dLeagues[12].replaceClub(dClubs.find(c => c.name === "Monza"), dClubs.find(c => c.name === "Cremonese"));
+        //SERIE B
+        dClubs.find(c => c.name === "Sassuolo").addTrophy(dLeagues[13].name+" Champion", 25);
+            //promotions
+            dLeagues[13].replaceClub(dClubs.find(c => c.name === "Sassuolo"), dClubs.find(c => c.name === "Empoli"));
+            dLeagues[13].replaceClub(dClubs.find(c => c.name === "Pisa"), dClubs.find(c => c.name === "Venezia"));
+            dLeagues[13].replaceClub(dClubs.find(c => c.name === "Cremonese"), dClubs.find(c => c.name === "Monza"));
+            //relegations
+            dLeagues[13].replaceClub(dClubs.find(c => c.name === "Cosenza"), dClubs.find(c => c.name === "Carrarese"));
+            dLeagues[13].replaceClub(dClubs.find(c => c.name === "Cittadella"), dClubs.find(c => c.name === "Padova"));
+            dLeagues[13].replaceClub(dClubs.find(c => c.name === "Brescia"), dClubs.find(c => c.name === "Feralpisalo"));
+            dLeagues[13].replaceClub(dClubs.find(c => c.name === "Salernitana"), dClubs.find(c => c.name === "Vicenza"));
+        //SERIE C
+            //promotions
+            dLeagues[14].replaceClub(dClubs.find(c => c.name === "Carrarese"), dClubs.find(c => c.name === "Cosenza"));
+            dLeagues[14].replaceClub(dClubs.find(c => c.name === "Padova"), dClubs.find(c => c.name === "Cittadella"));
+            dLeagues[14].replaceClub(dClubs.find(c => c.name === "Feralpisalo"), dClubs.find(c => c.name === "Brescia"));
+            dLeagues[14].replaceClub(dClubs.find(c => c.name === "Vicenza"), dClubs.find(c => c.name === "Salernitana"));
+        //LIGUE 1
+        dClubs.find(c => c.name === "Paris SG").addTrophy(dLeagues[15].name+" Champion", 25);
+            //relegations
+            dLeagues[15].replaceClub(dClubs.find(c => c.name === "Montpellier"), dClubs.find(c => c.name === "Lorient"));
+            dLeagues[15].replaceClub(dClubs.find(c => c.name === "Saint-Etienne"), dClubs.find(c => c.name === "Metz"));
+            dLeagues[15].replaceClub(dClubs.find(c => c.name === "Reims"), dClubs.find(c => c.name === "Paris FC"));
+        //LIGUE 2
+        dClubs.find(c => c.name === "Lorient").addTrophy(dLeagues[16].name+" Champion", 25);
+            //promotions
+            dLeagues[16].replaceClub(dClubs.find(c => c.name === "Lorient"), dClubs.find(c => c.name === "Montpellier"));
+            dLeagues[16].replaceClub(dClubs.find(c => c.name === "Metz"), dClubs.find(c => c.name === "Saint-Etienne"));
+            dLeagues[16].replaceClub(dClubs.find(c => c.name === "Paris FC"), dClubs.find(c => c.name === "Reims"));
+            //relegations
+            dLeagues[16].replaceClub(dClubs.find(c => c.name === "Bastia"), dClubs.find(c => c.name === "Concarneau"));
+            dLeagues[16].replaceClub(dClubs.find(c => c.name === "Quevilly"), dClubs.find(c => c.name === "Nancy"));
+        //LIGUE 3
+        dClubs.find(c => c.name === "Nancy").addTrophy(dLeagues[17].name+" Champion", 25);
+            //promotions
+            dLeagues[17].replaceClub(dClubs.find(c => c.name === "Concarneau"), dClubs.find(c => c.name === "Bastia"));
+            dLeagues[17].replaceClub(dClubs.find(c => c.name === "Nancy"), dClubs.find(c => c.name === "Quevilly"));
+        //EREDIVISIE
+        dClubs.find(c => c.name === "PSV").addTrophy(dLeagues[18].name+" Champion", 25);
+            //relegations
+            dLeagues[18].replaceClub(dClubs.find(c => c.name === "Almere"), dClubs.find(c => c.name === "Willem II"));
+            dLeagues[18].replaceClub(dClubs.find(c => c.name === "Waalwijk"), dClubs.find(c => c.name === "Heracles"));
+        //EERSTE DIVISIE
+        dClubs.find(c => c.name === "Volendam").addTrophy(dLeagues[19].name+" Champion", 25);
+            //promotions
+            dLeagues[19].replaceClub(dClubs.find(c => c.name === "Willem II"), dClubs.find(c => c.name === "Almere"));
+            dLeagues[19].replaceClub(dClubs.find(c => c.name === "Heracles"), dClubs.find(c => c.name === "Waalwijk"));
+            //relegations
+            dLeagues[19].replaceClub(dClubs.find(c => c.name === "Roda JC"), dClubs.find(c => c.name === "Cambuur"));
+            dLeagues[19].replaceClub(dClubs.find(c => c.name === "Jong Utrecht"), dClubs.find(c => c.name === "Telstar"));
+        //SÜPERLIG
+        dClubs.find(c => c.name === "Galatasaray").addTrophy(dLeagues[20].name+" Champion", 25);
+            //relegations
+            dLeagues[20].replaceClub(dClubs.find(c => c.name === "Adanaspor"), dClubs.find(c => c.name === "Bandirmaspor"));
+            dLeagues[20].replaceClub(dClubs.find(c => c.name === "Sivasspor"), dClubs.find(c => c.name === "Manisa FK"));
+            dLeagues[20].replaceClub(dClubs.find(c => c.name === "Pendikspor"), dClubs.find(c => c.name === "Kocaelispor"));
+        //1.LIG
+        dClubs.find(c => c.name === "Kocaelispor").addTrophy(dLeagues[21].name+" Champion", 24);
+            //promotions
+            dLeagues[21].replaceClub(dClubs.find(c => c.name === "Bandirmaspor"), dClubs.find(c => c.name === "Adanaspor"));
+            dLeagues[21].replaceClub(dClubs.find(c => c.name === "Manisa FK"), dClubs.find(c => c.name === "Sivasspor"));
+            dLeagues[21].replaceClub(dClubs.find(c => c.name === "Kocaelispor"), dClubs.find(c => c.name === "Pendikspor"));
+    }
+    if(year > 25){
+        //this will happen for when player starts in 2026 or later, so i will update everything that happened in 2026
+        //this way it will go through all the years and always end up with the correct data
+        //uefa
+        dClubs.find(c => c.name === "Paris SG").addTrophy(dLeagues[22].name+" Winner", 26); //championsleague
+        dClubs.find(c => c.name === "Aston V.").addTrophy(dLeagues[23].name+" Winner", 26); //europaleague
+        dClubs.find(c => c.name === "Crystal Palace").addTrophy(dLeagues[24].name+" Winner", 26); //conferenceleague
+        //cups
+        dClubs.find(c => c.name === "Bayern").addTrophy(dTournaments[0].name+" Winner", 26); //dfb pokal
+        dClubs.find(c => c.name === "D. Zagreb").addTrophy(dTournaments[1].name+" Winner", 26); //hrvatski Nogometni Kup
+        dClubs.find(c => c.name === "R. Sociedad").addTrophy(dTournaments[2].name+" Winner", 26); //copa del rey
+        dClubs.find(c => c.name === "Manchester C.").addTrophy(dTournaments[3].name+" Winner", 26); //fa cup
+        dClubs.find(c => c.name === "I. Milan").addTrophy(dTournaments[4].name+" Winner", 26); //coppa italia
+        dClubs.find(c => c.name === "Lens").addTrophy(dTournaments[5].name+" Winner", 26); //coupe de france
+        //1. BUNDESLIGA
+        dClubs.find(c => c.name === "Bayern").addTrophy(dLeagues[0].name+" Champion", 26);
+            //relegations
+            dLeagues[0].replaceClub(dClubs.find(c => c.name === "Wolfsburg"), dClubs.find(c => c.name === "Schalke"));
+            dLeagues[0].replaceClub(dClubs.find(c => c.name === "St. Pauli"), dClubs.find(c => c.name === "Elversberg"));
+            dLeagues[0].replaceClub(dClubs.find(c => c.name === "Heidenheim"), dClubs.find(c => c.name === "Paderborn"));
+        //2. BUNDESLIGA
+        dClubs.find(c => c.name === "Schalke").addTrophy(dLeagues[1].name+" Champion", 26);
+            //promotions
+            dLeagues[1].replaceClub(dClubs.find(c => c.name === "Schalke"), dClubs.find(c => c.name === "Wolfsburg"));
+            dLeagues[1].replaceClub(dClubs.find(c => c.name === "Elversberg"), dClubs.find(c => c.name === "St. Pauli"));
+            dLeagues[1].replaceClub(dClubs.find(c => c.name === "Paderborn"), dClubs.find(c => c.name === "Heidenheim"));
+            //relegations
+            dLeagues[1].replaceClub(dClubs.find(c => c.name === "Düsseldorf"), dClubs.find(c => c.name === "Osnabrück"));
+            dLeagues[1].replaceClub(dClubs.find(c => c.name === "Münster"), dClubs.find(c => c.name === "Cottbus"));
+        //3. BUNDESLIGA
+        dClubs.find(c => c.name === "Osnabrück").addTrophy(dLeagues[2].name+" Champion", 26);
+            //promotions
+            dLeagues[2].replaceClub(dClubs.find(c => c.name === "Osnabrück"), dClubs.find(c => c.name === "Düsseldorf"));
+            dLeagues[2].replaceClub(dClubs.find(c => c.name === "Cottbus"), dClubs.find(c => c.name === "Münster"));
+            //relegations
+            dLeagues[2].replaceClub(dClubs.find(c => c.name === "Havelse"), dClubs.find(c => c.name === "F. Köln"));
+            dLeagues[2].replaceClub(dClubs.find(c => c.name === "Aue"), dClubs.find(c => c.name === "Meppen"));
+            dLeagues[2].replaceClub(dClubs.find(c => c.name === "Ulm"), dClubs.find(c => c.name === "Großaspach"));
+            dLeagues[2].replaceClub(dClubs.find(c => c.name === "Schweinfurt"), dClubs.find(c => c.name === "Würzburg"));
+        //REGIONALLIGEN
+            //promotions
+            dLeagues[3].replaceClub(dClubs.find(c => c.name === "F. Köln"), dClubs.find(c => c.name === "Havelse"));
+            dLeagues[3].replaceClub(dClubs.find(c => c.name === "Meppen"), dClubs.find(c => c.name === "Aue"));
+            dLeagues[3].replaceClub(dClubs.find(c => c.name === "Großaspach"), dClubs.find(c => c.name === "Ulm"));
+            dLeagues[3].replaceClub(dClubs.find(c => c.name === "Würzburg"), dClubs.find(c => c.name === "Schweinfurt"));
+        //1. HNL
+        dClubs.find(c => c.name === "D. Zagreb").addTrophy(dLeagues[4].name+" Champion", 26);
+            //relegations
+            dLeagues[4].replaceClub(dClubs.find(c => c.name === "Vukovar"), dClubs.find(c => c.name === "Rudes"));
+        //2. HNL
+        dClubs.find(c => c.name === "Rudes").addTrophy(dLeagues[5].name+" Champion", 26);
+            //promotions
+            dLeagues[5].replaceClub(dClubs.find(c => c.name === "Rudes"), dClubs.find(c => c.name === "Vukovar"));
+            //relegations
+            dLeagues[5].replaceClub(dClubs.find(c => c.name === "Jarun"), dClubs.find(c => c.name === "Sisak"));
+        //3. HNL
+        dClubs.find(c => c.name === "Sisak").addTrophy(dLeagues[6].name+" Champion", 26);
+            //promotions
+            dLeagues[6].replaceClub(dClubs.find(c => c.name === "Sisak"), dClubs.find(c => c.name === "Jarun"));
+        //PRIMERA DIVISION
+        dClubs.find(c => c.name === "Barcelona").addTrophy(dLeagues[7].name+" Champion", 26);
+            //relegations
+            dLeagues[7].replaceClub(dClubs.find(c => c.name === "Mallorca"), dClubs.find(c => c.name === "Santander"));
+            dLeagues[7].replaceClub(dClubs.find(c => c.name === "Girona"), dClubs.find(c => c.name === "Deportivo"));
+            dLeagues[7].replaceClub(dClubs.find(c => c.name === "Oviedo"), dClubs.find(c => c.name === "???? NOCH UNBEKANNT"));
+        //SEGUNDA DIVISION
+        dClubs.find(c => c.name === "Santander").addTrophy(dLeagues[8].name+" Champion", 26);
+            //promotions
+            dLeagues[8].replaceClub(dClubs.find(c => c.name === "Santander"), dClubs.find(c => c.name === "Mallorca"));
+            dLeagues[8].replaceClub(dClubs.find(c => c.name === "Deportivo"), dClubs.find(c => c.name === "Girona"));
+            dLeagues[8].replaceClub(dClubs.find(c => c.name === "???? NOCH UNBEKANNT"), dClubs.find(c => c.name === "Oviedo"));
+        //PREMIER LEAGUE
+        dClubs.find(c => c.name === "Arsenal").addTrophy(dLeagues[9].name+" Champion", 26); //HIER HAB ICH AUFGHEÖRT
             //relegations
             dLeagues[9].replaceClub(dClubs.find(c => c.name === "Southampton"), dClubs.find(c => c.name === "Leeds"));
             dLeagues[9].replaceClub(dClubs.find(c => c.name === "Leicester"), dClubs.find(c => c.name === "Burnley"));

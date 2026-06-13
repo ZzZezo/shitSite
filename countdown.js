@@ -10,6 +10,8 @@ endTime.setHours(0);
 endTime.setMinutes(0);
 endTime.setSeconds(0);
 
+var worldcup_active = true;
+
 function updateCountdown() {
     secondsLeft = calculateTimeSeconds();
     secondsWatching+=1;
@@ -233,6 +235,16 @@ function updateDayBadges() {
         if (badgeElement && badgeElement.style.display !== "block") {
             badgeElement.style.display = "block";
             saveBadge("craftattack13","CRAFT ATTACK <3", "twitch.tv/stegi (haha)\nYou opened the Countdown exactly when Craft Attack 13 started!");
+            triggerBadgeAnimation(badgeElement);
+        }
+    } 
+
+    //worldcup
+    if(worldcup_active){
+        const badgeElement = document.getElementById("worldcup");
+        if (badgeElement && badgeElement.style.display !== "block") {
+            badgeElement.style.display = "block";
+            saveBadge("worldcup","🗿 WORLDCUP 🗿", "OPEN THE COUNTDOWN PAGE DURING WORLDCUP TIME");
             triggerBadgeAnimation(badgeElement);
         }
     } 
