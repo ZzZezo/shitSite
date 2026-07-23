@@ -10,7 +10,7 @@ endTime.setHours(0);
 endTime.setMinutes(0);
 endTime.setSeconds(0);
 
-var worldcup_active = true;
+var worldcup_active = false;
 
 function updateCountdown() {
     secondsLeft = calculateTimeSeconds();
