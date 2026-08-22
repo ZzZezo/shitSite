@@ -44,7 +44,7 @@ let userRandomness = 13.5;
 
 let currentSeason = 1; // Start with season 1, count +1 every season
 const earliestYear = 24; //the earliest implemented year. Indicates where player can travel in time to
-const latestYear = 25; //the latest implemented year. Indicates where player can travel in time to
+const latestYear = 26; //the latest implemented year. Indicates where player can travel in time to
 let currentYear = latestYear; // the year the season started in, so season 24/25 would be currentYear=24
 let firstYear = currentYear; // what year the player is starting the game in
 
