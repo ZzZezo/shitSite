@@ -92,6 +92,20 @@ function ratingKFactor(level) {
     return 12;
 }
 
+/** Simulate a single match scoreline using the shared Poisson rating model. */
+function simulateMatchGoals(homeRating, awayRating) {
+    const homeLambda = SIM_HOME_BASE * Math.pow(Math.min(homeRating / awayRating, SIM_RATIO_CAP), SIM_K)
+                       * (SIM_FORM_MIN + Math.random() * SIM_FORM_RANGE);
+    const awayLambda = SIM_AWAY_BASE * Math.pow(Math.min(awayRating / homeRating, SIM_RATIO_CAP), SIM_K)
+                       * (SIM_FORM_MIN + Math.random() * SIM_FORM_RANGE);
+    return {
+        homeGoals: Math.min(poisson(homeLambda), SIM_MAX_GOALS),
+        awayGoals: Math.min(poisson(awayLambda), SIM_MAX_GOALS),
+        homeLambda,
+        awayLambda
+    };
+}
+
 class Club { //all clubs
     constructor(name,HardcodedRating,logoURL = "EMPTY") {
         this.name = name;
@@ -145,66 +159,37 @@ class Club { //all clubs
         return Object.keys(this.leagueStats);
     }
 
-    checkHighestVictory(match){
-        if(match.homeClub ==this){
-            //CLUB IS HOME
-            if(match.homeGoals-match.awayGoals > this.highestVictorySpan){
-                this.highestVictorySpan = match.homeGoals-match.awayGoals;
-                this.highestVictoryGoals = match.homeGoals;
-                this.highestVictoryMatch = match;
-            }
-            else if(match.homeGoals-match.awayGoals == this.highestVictorySpan){
-                if(match.homeGoals > this.highestVictoryGoals){
-                    this.highestVictoryMatch = match;
-                    this.highestVictoryGoals = match.homeGoals;
-                }
-            }
+    _updateExtremeMatch(match, isVictory) {
+        let clubGoals, oppGoals;
+        if (match.homeClub == this) {
+            clubGoals = match.homeGoals;
+            oppGoals = match.awayGoals;
+        } else if (match.awayClub == this) {
+            clubGoals = match.awayGoals;
+            oppGoals = match.homeGoals;
+        } else {
+            return;
         }
-        else if(match.awayClub == this){
-            //CLUB IS AWAY
-            if(match.awayGoals-match.homeGoals > this.highestVictorySpan){
-                this.highestVictorySpan = match.awayGoals-match.homeGoals;
-                this.highestVictoryGoals = match.awayGoals;
-                this.highestVictoryMatch = match;
-            }
-            else if(match.awayGoals-match.homeGoals == this.highestVictorySpan){
-                if(match.awayGoals > this.highestVictoryGoals){
-                    this.highestVictoryMatch = match;
-                    this.highestVictoryGoals = match.awayGoals;
-                }
-            }
+
+        const span = isVictory ? (clubGoals - oppGoals) : (oppGoals - clubGoals);
+        const spanKey = isVictory ? "highestVictorySpan" : "highestLossSpan";
+        const goalsKey = isVictory ? "highestVictoryGoals" : "highestLossGoals";
+        const matchKey = isVictory ? "highestVictoryMatch" : "highestLossMatch";
+        const compareGoals = isVictory ? clubGoals : oppGoals;
+
+        if (span > this[spanKey] || (span === this[spanKey] && compareGoals > this[goalsKey])) {
+            this[spanKey] = span;
+            this[goalsKey] = compareGoals;
+            this[matchKey] = match;
         }
     }
 
-    checkHighestLoss(match){
-        if(match.homeClub ==this){
-            //CLUB IS HOME
-            if(match.awayGoals-match.homeGoals > this.highestLossSpan){
-                this.highestLossSpan = match.awayGoals-match.homeGoals;
-                this.highestLossGoals = match.awayGoals;
-                this.highestLossMatch = match;
-            }
-            else if(match.awayGoals-match.homeGoals == this.highestLossSpan){
-                if(match.awayGoals > this.highestLossGoals){
-                    this.highestLossMatch = match;
-                    this.highestLossGoals = match.awayGoals;
-                }
-            }
-        }
-        else if(match.awayClub == this){
-            //CLUB IS AWAY
-            if(match.homeGoals-match.awayGoals > this.highestLossSpan){
-                this.highestLossSpan = match.homeGoals-match.awayGoals;
-                this.highestLossGoals = match.homeGoals;
-                this.highestLossMatch = match;
-            }
-            else if(match.homeGoals-match.awayGoals == this.highestLossSpan){
-                if(match.homeGoals > this.highestLossGoals){
-                    this.highestLossMatch = match;
-                    this.highestLossGoals = match.homeGoals;
-                }
-            }
-        }
+    checkHighestVictory(match) {
+        this._updateExtremeMatch(match, true);
+    }
+
+    checkHighestLoss(match) {
+        this._updateExtremeMatch(match, false);
     }
 
     //award a club a trophy
@@ -461,12 +446,10 @@ class League {
             for (let i = 0; i < N; i++) {
                 for (let j = 0; j < N; j++) {
                     if (i === j) continue;
-                    const rH = this.clubs[i].hardcodedRating;
-                    const rA = this.clubs[j].hardcodedRating;
-                    const lH = SIM_HOME_BASE * Math.pow(Math.min(rH / rA, SIM_RATIO_CAP), SIM_K) * (SIM_FORM_MIN + Math.random() * SIM_FORM_RANGE);
-                    const lA = SIM_AWAY_BASE * Math.pow(Math.min(rA / rH, SIM_RATIO_CAP), SIM_K) * (SIM_FORM_MIN + Math.random() * SIM_FORM_RANGE);
-                    const hG = Math.min(poisson(lH), SIM_MAX_GOALS);
-                    const aG = Math.min(poisson(lA), SIM_MAX_GOALS);
+                    const { homeGoals: hG, awayGoals: aG } = simulateMatchGoals(
+                        this.clubs[i].hardcodedRating,
+                        this.clubs[j].hardcodedRating
+                    );
                     gd[i] += hG - aG;
                     gd[j] += aG - hG;
                     if (hG > aG)      { pts[i] += 3; }
@@ -541,12 +524,7 @@ class Cup{
             for (const [home, away] of this.matchplan) {
                 const rH = home.hardcodedRating;
                 const rA = away.hardcodedRating;
-                const lH = SIM_HOME_BASE * Math.pow(Math.min(rH / rA, SIM_RATIO_CAP), SIM_K)
-                           * (SIM_FORM_MIN + Math.random() * SIM_FORM_RANGE);
-                const lA = SIM_AWAY_BASE * Math.pow(Math.min(rA / rH, SIM_RATIO_CAP), SIM_K)
-                           * (SIM_FORM_MIN + Math.random() * SIM_FORM_RANGE);
-                const hG = Math.min(poisson(lH), SIM_MAX_GOALS);
-                const aG = Math.min(poisson(lA), SIM_MAX_GOALS);
+                const { homeGoals: hG, awayGoals: aG } = simulateMatchGoals(rH, rA);
 
                 let winner;
                 if      (hG > aG) winner = home;
@@ -993,30 +971,6 @@ class SeasonManager {
                 }
             }
         }
-
-        // // Promotion playoffs (current league vs higher league)
-        // if (currentLeague.promotePlayoffs?.length > 0 && higherLeague) {
-        //     for (const position of currentLeague.promotePlayoffs) {
-        //         const clubA = this.getClubFromPosition(currentLeague, position);
-        //         const clubB = this.getClubFromPosition(higherLeague, higherLeague.relegatePlayoffs[0]);
-                
-        //         if (clubA && clubB) {
-        //             const winner = await this.decidePlayoffWinner(
-        //                 `${clubA.name}`,
-        //                 `${clubB.name}`,
-        //                 "Promotion Playoff"
-        //             );
-
-        //             if (winner === clubA) {
-        //                 higherLeague.removeClub(clubB);
-        //                 higherLeague.addClub(clubA);
-        //                 currentLeague.removeClub(clubA);
-        //             } else {
-        //                 currentLeague.removeClub(clubA);
-        //             }
-        //         }
-        //     }
-        // }
     }
 
     async decidePlayoffWinner(clubAName, clubBName) {
@@ -1348,24 +1302,8 @@ function showMatches(leagueName) {
     }
     
     const container = document.getElementById("inputContainer");
-    container.innerHTML = "";	
-    
-    //-------------LEGACY MATCHMAKING--------------
-    // let remainingClubs = JSON.parse(JSON.stringify(clubs));
-    // while(remainingClubs.length>=2){
-    //     // Pick the first team randomly
-    //     const randomIndex1 = Math.floor(Math.random() * remainingClubs.length);
-    //     const t1 = remainingClubs[randomIndex1].name;
-    //     remainingClubs.splice(randomIndex1, 1); // Remove the first team from the array
+    container.innerHTML = "";
 
-    //     // Pick the second team randomly from the remaining clubs
-    //     const randomIndex2 = Math.floor(Math.random() * remainingClubs.length);
-    //     const t2 = remainingClubs[randomIndex2].name;
-    //     remainingClubs.splice(randomIndex2, 1); // Remove the second team from the array
-//-------------LEGACY MATCHMAKING--------------
-
-
-//-------------NEW MATCHMAKING--------------
     let matchesAmntMatchday = league.clubs.length / 2;
     if(league.isInKnockoutPhase){
         matchesAmntMatchday = league.knockoutTeamsList.length/2;
@@ -1600,7 +1538,7 @@ function updateTabel(sortedClubs,league){
 }
 
 function switchToNextInput(first) {
-    if(event.key=='Enter'||event.key=="F5" || event.key == "Backspace")return;
+    if (typeof event !== 'undefined' && event && (event.key === 'Enter' || event.key === 'F5' || event.key === 'Backspace')) return;
     //create array of all items from class "goalInput"
     const goalInputs = document.querySelectorAll('.goalInput');
     //get the index of the current input element
@@ -1624,70 +1562,59 @@ function resetClubInfo(){
 }
 
 function updateClubInfo(clubSorted) {
-    const club = dClubs.find(club => club.name === clubSorted.name) || clPool.find(club => club.name === clubSorted.name) || elPool.find(club => club.name === clubSorted.name) || colPool.find(club => club.name === clubSorted.name) || realChampionsLeagueClubs.find(club => club.name === clubSorted.name) || realEuropaLeagueClubs.find(club => club.name === clubSorted.name) || realConferenceLeagueClubs.find(club => club.name === clubSorted.name);
+    const club = findClubObjByName(clubSorted.name);
+    if (!club) return;
 
     resetClubInfo();
     const infoContainer = document.getElementById("ClubInfoContainer");
-    
-    // Club name header
-    if(debug_log_everything)console.log("opened menu for "+club.name);
-    const clubHeader = document.createElement("h1");
-    
-    if(club.logoURL != "EMPTY") {
-            clubHeader.innerHTML = `<img src="${club.logoURL}" id="clubLogoInfo">`;
-    }
-    clubHeader.innerHTML += club.displayName;
 
-    // clubHeader.textContent = club.name;
+    if (debug_log_everything) console.log("opened menu for " + club.name);
+    const clubHeader = document.createElement("h1");
+
+    if (club.logoURL && club.logoURL !== "EMPTY") {
+        const logoImg = document.createElement("img");
+        logoImg.src = club.logoURL;
+        logoImg.id = "clubLogoInfo";
+        clubHeader.appendChild(logoImg);
+    }
+    clubHeader.appendChild(document.createTextNode(club.displayName));
     clubHeader.classList.add("win95-window-title");
     clubHeader.style.marginTop = "20px";
 
-    // Close button
     const closeButton = document.createElement("button");
     closeButton.textContent = "X";
     closeButton.classList.add("win95-close");
-    closeButton.onclick = () => {
-        resetClubInfo();
-    };
+    closeButton.onclick = () => resetClubInfo();
     clubHeader.appendChild(closeButton);
-
     infoContainer.appendChild(clubHeader);
 
-    // Create tab container
     const tabContainer = document.createElement("div");
     tabContainer.classList.add("win95-tab-container");
     infoContainer.appendChild(tabContainer);
-    
-    // Create tabs
+
     const tabs = [
         { id: "matchHistory", label: "📆 Match History" },
         { id: "clubStats", label: "📊 Club Stats" },
-        { id: "trophyHall", label: "🏆 Trophy Hall"}
+        { id: "trophyHall", label: "🏆 Trophy Hall" }
     ];
-    
-    // Content containers
+
     const contentContainers = {};
-    
     tabs.forEach((tab, index) => {
-        // Create tab button
         const tabButton = document.createElement("button");
         tabButton.textContent = tab.label;
         tabButton.id = `tab-${tab.id}`;
         tabButton.classList.add("win95-tab");
         if (index === 0) tabButton.classList.add("win95-tab-active");
         tabContainer.appendChild(tabButton);
-        
-        // Create content container
+
         const contentContainer = document.createElement("div");
         contentContainer.id = `content-${tab.id}`;
         contentContainer.classList.add("win95-content");
         if (index !== 0) contentContainer.classList.add("win95-content-hidden");
         infoContainer.appendChild(contentContainer);
         contentContainers[tab.id] = contentContainer;
-        
-        // Add click event
+
         tabButton.addEventListener("click", () => {
-            // Update active tab
             tabs.forEach(t => {
                 document.getElementById(`tab-${t.id}`).classList.remove("win95-tab-active");
                 document.getElementById(`content-${t.id}`).classList.add("win95-content-hidden");
@@ -1696,27 +1623,26 @@ function updateClubInfo(clubSorted) {
             contentContainer.classList.remove("win95-content-hidden");
         });
     });
-    
-    // Setup Match History tab content
-    const matchContent = contentContainers.matchHistory;
-    
-    // League selection header
+
+    renderClubMatchHistoryTab(club, contentContainers.matchHistory);
+    renderClubStatsTab(club, contentContainers.clubStats);
+    renderClubTrophyTab(club, contentContainers.trophyHall);
+}
+
+function renderClubMatchHistoryTab(club, matchContent) {
     let leagues = ["All", ...club.getLeagues()];
     leagues = leagues.filter(name => loadedLeagues.some(league => league.name === name));
     leagues.push("All");
     let currentLeagueIndex = 0;
 
-    // Initialize with active league if available
     if (activeLeague && activeLeague.name) {
         const activeIndex = leagues.indexOf(activeLeague.name);
         if (activeIndex !== -1) currentLeagueIndex = activeIndex;
     }
 
-    // Create league navigation container
     const leagueNav = document.createElement("div");
     leagueNav.classList.add("win95-nav-container");
 
-    // Navigation arrows
     const leftArrow = document.createElement("button");
     leftArrow.innerHTML = "&larr;";
     leftArrow.classList.add("win95-button", "win95-arrow");
@@ -1729,20 +1655,16 @@ function updateClubInfo(clubSorted) {
     rightArrow.innerHTML = "&rarr;";
     rightArrow.classList.add("win95-button", "win95-arrow");
 
-    // Assemble navigation
-    if(leagues.length > 2) leagueNav.appendChild(leftArrow);
+    if (leagues.length > 2) leagueNav.appendChild(leftArrow);
     leagueNav.appendChild(leagueTitle);
-
-    if(leagues.length > 2) leagueNav.appendChild(rightArrow);
+    if (leagues.length > 2) leagueNav.appendChild(rightArrow);
     matchContent.appendChild(leagueNav);
 
-    // Match table setup
     const matchContainer = document.createElement("div");
     matchContainer.classList.add("win95-table-container");
     const matchTable = document.createElement("table");
     matchTable.classList.add("win95-table");
 
-    // Table header
     const headerRow = document.createElement("tr");
     ["Home Team", "Home Goals", "Away Goals", "Away Team"].forEach(text => {
         const th = document.createElement("th");
@@ -1754,53 +1676,50 @@ function updateClubInfo(clubSorted) {
     matchContainer.appendChild(matchTable);
     matchContent.appendChild(matchContainer);
 
-    // Match rendering function
     const updateMatches = (leagueFilter) => {
-        // Clear existing matches
         while (matchTable.rows.length > 1) matchTable.deleteRow(1);
 
         club.matches.forEach(match => {
-            if (leagueFilter === "All" || match.league.name === leagueFilter) {
-                const row = document.createElement("tr");
-                
-                const homeCell = document.createElement("td");
-                homeCell.textContent = match.homeClub.displayName;
-                if(match.homeClub.name == club.name) homeCell.style.fontWeight = "bold";
-                homeCell.classList.add("win95-table-cell");
-                
-                const homeGoals = document.createElement("td");
-                homeGoals.textContent = match.homeGoals;
-                homeGoals.classList.add("win95-table-cell");
-                
-                const awayGoals = document.createElement("td");
-                awayGoals.textContent = match.awayGoals;
-                awayGoals.classList.add("win95-table-cell");
-                
-                const awayCell = document.createElement("td");
-                awayCell.textContent = match.awayClub.displayName;
-                if(match.awayClub.name == club.name) awayCell.style.fontWeight = "bold";
-                awayCell.classList.add("win95-table-cell");
+            if (leagueFilter !== "All" && match.league.name !== leagueFilter) return;
 
-                row.classList.add("win95-table-row");
-                
-                if(show_color_in_match_list){
-                    if(match.homeGoals > match.awayGoals && club.name == match.homeClub.name) row.classList.add("win95-result-win");
-                    else if(match.homeGoals > match.awayGoals && club.name == match.awayClub.name) row.classList.add("win95-result-loss");
-                    else if(match.homeGoals < match.awayGoals && club.name == match.homeClub.name) row.classList.add("win95-result-loss");
-                    else if(match.homeGoals < match.awayGoals && club.name == match.awayClub.name) row.classList.add("win95-result-win");
-                    else row.classList.add("win95-result-draw");
+            const row = document.createElement("tr");
+            const homeCell = document.createElement("td");
+            homeCell.textContent = match.homeClub.displayName;
+            if (match.homeClub.name == club.name) homeCell.style.fontWeight = "bold";
+            homeCell.classList.add("win95-table-cell");
+
+            const homeGoals = document.createElement("td");
+            homeGoals.textContent = match.homeGoals;
+            homeGoals.classList.add("win95-table-cell");
+
+            const awayGoals = document.createElement("td");
+            awayGoals.textContent = match.awayGoals;
+            awayGoals.classList.add("win95-table-cell");
+
+            const awayCell = document.createElement("td");
+            awayCell.textContent = match.awayClub.displayName;
+            if (match.awayClub.name == club.name) awayCell.style.fontWeight = "bold";
+            awayCell.classList.add("win95-table-cell");
+
+            row.classList.add("win95-table-row");
+            if (show_color_in_match_list) {
+                const isHome = club.name == match.homeClub.name;
+                if (match.homeGoals === match.awayGoals) {
+                    row.classList.add("win95-result-draw");
+                } else if ((match.homeGoals > match.awayGoals) === isHome) {
+                    row.classList.add("win95-result-win");
+                } else {
+                    row.classList.add("win95-result-loss");
                 }
-
-                row.append(homeCell, homeGoals, awayGoals, awayCell);
-                matchTable.appendChild(row);
             }
+
+            row.append(homeCell, homeGoals, awayGoals, awayCell);
+            matchTable.appendChild(row);
         });
     };
 
-    // Initial population
     updateMatches(leagues[currentLeagueIndex]);
 
-    // Navigation handlers
     leftArrow.addEventListener("click", () => {
         currentLeagueIndex = (currentLeagueIndex - 1 + leagues.length) % leagues.length;
         leagueTitle.textContent = leagues[currentLeagueIndex];
@@ -1812,113 +1731,101 @@ function updateClubInfo(clubSorted) {
         leagueTitle.textContent = leagues[currentLeagueIndex];
         updateMatches(leagues[currentLeagueIndex]);
     });
-    
-    // Setup Club Stats tab content
-    const statsContent = contentContainers.clubStats;
-    
-    // stats content
+}
+
+function renderClubStatsTab(club, statsContent) {
     const statsContainer = document.createElement("div");
     statsContainer.classList.add("win95-stats-container");
 
-    //development header
     const devHeader = document.createElement("text");
     devHeader.textContent = "📈 Development 📉";
     statsContainer.appendChild(devHeader);
-    //development buttons
+
     const devButtonsWrapper = document.createElement("div");
     devButtonsWrapper.style.display = "flex";
-    devButtonsWrapper.style.gap = "12px"; // spacing between the buttons
+    devButtonsWrapper.style.gap = "12px";
 
-    const developmentButton_seasonal = document.createElement("button");
-    developmentButton_seasonal.textContent = "Seasonal Development";
-    developmentButton_seasonal.classList.add("win95-button");
-    developmentButton_seasonal.style.backgroundColor = "#DDDDDD";
-    developmentButton_seasonal.style.padding = "12px";
-    developmentButton_seasonal.style.width = "100%";
-    developmentButton_seasonal.addEventListener("click", () => {
-        let leagueData = club.seasonalPositions[activeLeague.name];
-        showSeasonalDiagram(leagueData, activeLeague.name, club.name);
-    });
+    const createDevButton = (label, onClick) => {
+        const btn = document.createElement("button");
+        btn.textContent = label;
+        btn.classList.add("win95-button");
+        btn.style.backgroundColor = "#DDDDDD";
+        btn.style.padding = "12px";
+        btn.style.width = "100%";
+        btn.addEventListener("click", onClick);
+        return btn;
+    };
 
-    const development2Button_historical = document.createElement("button");
-    development2Button_historical.textContent = "Historical Development";
-    development2Button_historical.classList.add("win95-button");
-    development2Button_historical.style.backgroundColor = "#DDDDDD";
-    development2Button_historical.style.padding = "12px";
-    development2Button_historical.style.width = "100%";
-    development2Button_historical.addEventListener("click", () => {
-        let clubData = club.historicalPositionsMainLeague;
+    devButtonsWrapper.appendChild(createDevButton("Seasonal Development", () => {
+        showSeasonalDiagram(club.seasonalPositions[activeLeague.name], activeLeague.name, club.name);
+    }));
+    devButtonsWrapper.appendChild(createDevButton("Historical Development", () => {
         showHistoricalDiagram(club);
-    });
-
-    devButtonsWrapper.appendChild(developmentButton_seasonal);
-    devButtonsWrapper.appendChild(development2Button_historical);
-
+    }));
     statsContainer.appendChild(devButtonsWrapper);
-    
-    //stats header
+
     const statsHeader = document.createElement("text");
     statsHeader.textContent = "📋 Statistics 🧮";
     statsContainer.appendChild(statsHeader);
 
-    // Create stats cards
+    const played = club.totalMatches || 0;
+    const avgGoals = played > 0 ? (club.totalGoals / played).toFixed(1) : "0.0";
+    const pct = (n) => played > 0 ? ((n / played) * 100).toFixed(0) : "0";
+
     const statsData = [
-        { 
+        {
             title: "Highest Victory",
             value: club.highestVictoryMatch ? formatMatch(club.highestVictoryMatch, club.name) : "No matches won"
         },
-        { 
-            title: "Worst Defeat", 
+        {
+            title: "Worst Defeat",
             value: club.highestLossMatch ? formatMatch(club.highestLossMatch, club.name) : "No matches lost"
         },
-        { 
-            title: "Total Matches", 
-            value: `${club.totalMatches} matches played`
+        {
+            title: "Total Matches",
+            value: `${played} matches played`
         },
-        { 
-            title: "Total Goals", 
-            value: `${club.totalGoals} goals shot \n avg. ${(club.totalGoals / club.totalMatches).toFixed(1)} per match`
+        {
+            title: "Total Goals",
+            value: `${club.totalGoals} goals shot \n avg. ${avgGoals} per match`
         },
         {
             title: "Wins/Draws/Losses",
-            value: `${club.totalVictories} / ${club.totalDraws} / ${club.totalDefeats} \n  ${((club.totalVictories / club.totalMatches) * 100).toFixed(0)}% / ${((club.totalDraws / club.totalMatches) * 100).toFixed(0)}% / ${((club.totalDefeats / club.totalMatches) * 100).toFixed(0)}%`
-        }        
+            value: `${club.totalVictories} / ${club.totalDraws} / ${club.totalDefeats} \n  ${pct(club.totalVictories)}% / ${pct(club.totalDraws)}% / ${pct(club.totalDefeats)}%`
+        }
     ];
-    
-    
+
     statsData.forEach(stat => {
         const statCard = document.createElement("div");
         statCard.classList.add("win95-stat-card");
-        
+
         const statTitle = document.createElement("div");
         statTitle.textContent = stat.title;
         statTitle.classList.add("win95-stat-title");
-        
+
         const statValue = document.createElement("div");
         statValue.innerHTML = stat.value.replace(/\n/g, "<br>");
         statValue.classList.add("win95-stat-value");
-        
+
         statCard.appendChild(statTitle);
         statCard.appendChild(statValue);
         statsContainer.appendChild(statCard);
     });
-    
-    statsContent.appendChild(statsContainer);
 
-    //setup trophy hall tab content
-    const trophyContent = contentContainers.trophyHall;
+    statsContent.appendChild(statsContainer);
+}
+
+function renderClubTrophyTab(club, trophyContent) {
     const trophyContainer = document.createElement("div");
     trophyContainer.classList.add("win95-trophy-container");
 
     const trophies = club.getAllTrophies();
-
     if (trophies.length === 0) {
         const noTrophies = document.createElement("div");
         noTrophies.textContent = "No trophies won yet";
         noTrophies.style.textAlign = "center";
         noTrophies.style.padding = "20px";
         trophyContainer.appendChild(noTrophies);
-
     } else {
         trophies.forEach(trophy => {
             for (let i = 0; i < trophy.count; i++) {
@@ -1926,7 +1833,7 @@ function updateClubInfo(clubSorted) {
                 trophyElement.classList.add("win95-trophy");
 
                 const trophyImage = document.createElement("img");
-                trophyImage.src = trophy.imageURL || "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTE9R0VEDbO1_UjIHy3--KDBsO-iQjMub4KtQ&s";;
+                trophyImage.src = trophy.imageURL || "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTE9R0VEDbO1_UjIHy3--KDBsO-iQjMub4KtQ&s";
                 trophyImage.alt = trophy.name;
                 trophyImage.classList.add("trophy-image");
 
@@ -1936,15 +1843,11 @@ function updateClubInfo(clubSorted) {
                 trophyName.classList.add("trophy-name");
 
                 const trophySeason = document.createElement("div");
-                const seasonIndex = i % trophy.seasons.length; // Cycle through seasons
+                const seasonIndex = i % trophy.seasons.length;
                 trophySeason.textContent = `Season: ${trophy.seasons[seasonIndex]}`;
                 trophySeason.classList.add("trophy-seasons");
 
-                //show all winners when trophy clicked
-                trophyElement.addEventListener("click", () => {
-                    showTrophyWinners(trophy.name);
-                });
-
+                trophyElement.addEventListener("click", () => showTrophyWinners(trophy.name));
                 trophyElement.appendChild(trophyImage);
                 trophyElement.appendChild(trophyName);
                 trophyElement.appendChild(trophySeason);
@@ -2143,12 +2046,6 @@ async function startNewSeasonWithInternationalLeagues() {
 }
 
 
-function areAllLeaguesDone() {
-    return loadedLeagues.every(
-        league => league.matchplan.every(match => match.played)
-    );
-}
-
 function logBase2(x){
     return Math.log2(x);
 }
@@ -2310,24 +2207,25 @@ function serialize_club_array(array) {
 }
 
 function unserialize_club_array(array) {
-    console.log(array);
-    return array.map(c=> {
-        try{
+    if (!Array.isArray(array)) return [];
+    return array.map(c => {
+        try {
             const club = new Club(c.name, c.hardcodedRating);
+            club.displayName = c.displayName || c.name;
             club.logoURL = c.logoURL;
-            club.leagueStats = c.leagueStats;
-            club.matches = c.matches; 
+            club.leagueStats = c.leagueStats || {};
+            club.matches = c.matches || [];
 
             club.trophies = c.trophies || {};
-    
+
             club.highestVictoryGoals = c.highestVictoryGoals;
             club.highestVictorySpan = c.highestVictorySpan;
             club.highestVictoryMatch = c.highestVictoryMatch;
-    
+
             club.highestLossSpan = c.highestLossSpan;
             club.highestLossGoals = c.highestLossGoals;
             club.highestLossMatch = c.highestLossMatch;
-    
+
             club.totalGoals = c.totalGoals;
             club.totalMatches = c.totalMatches;
             club.totalVictories = c.totalVictories;
@@ -2336,17 +2234,27 @@ function unserialize_club_array(array) {
 
             club.currentLeagueLevel = c.currentLeagueLevel;
 
-            club.seasonalPositions = c.seasonalPositions;
-            club.historicalPositions = c.historicalPositions;
-            club.historicalPositionsMainLeague = c.historicalPositionsMainLeague;
+            club.seasonalPositions = c.seasonalPositions || {};
+            club.historicalPositions = c.historicalPositions || {};
+            club.historicalPositionsMainLeague = c.historicalPositionsMainLeague || [];
             return club;
-
-        }catch (error){
-            console.error(`Error in club:`, c);
-            console.error(error);
+        } catch (error) {
+            console.error(`Error in club:`, c, error);
             return null;
         }
-    });
+    }).filter(Boolean);
+}
+
+/** Safely parse a JSON value from localStorage, returning fallback on missing/corrupt data. */
+function readStorageJSON(key, fallback) {
+    const raw = localStorage.getItem(key);
+    if (raw === null || raw === "") return fallback;
+    try {
+        return JSON.parse(raw);
+    } catch (error) {
+        console.warn(`Failed to parse localStorage key "${key}":`, error);
+        return fallback;
+    }
 }
 
 
@@ -2382,7 +2290,7 @@ function saveToStorage() {
         hasChampion: league.hasChampion,
         terms: league.terms,
         crntweek: league.crntweek,
-        lastShownMatchIndex: league.name === activeLeague.name 
+        lastShownMatchIndex: activeLeague && league.name === activeLeague.name 
         ? (league.isInKnockoutPhase 
             ? league.lastShownMatchIndex - league.knockoutTeamsList.length / 2 
             : league.lastShownMatchIndex - league.clubs.length / 2) 
@@ -2421,10 +2329,10 @@ function saveToStorage() {
     localStorage.setItem("FBC_realConferenceLeagueClubs", JSON.stringify(serialized_realConferenceLeagueClubs));
     localStorage.setItem("FBC_dLeagues", JSON.stringify(serializedLeagues));
     localStorage.setItem("FBC_dTournaments", JSON.stringify(serializedTournaments));
-    localStorage.setItem("FBC_loadedLeagues", JSON.stringify(loadedLeagues.map(l => l.name)));
-    localStorage.setItem("FBC_loadedCups", JSON.stringify(loadedCups.map(c => c.name)));
+    localStorage.setItem("FBC_loadedLeagues", JSON.stringify((loadedLeagues || []).map(l => l.name)));
+    localStorage.setItem("FBC_loadedCups", JSON.stringify((loadedCups || []).map(c => c.name)));
     localStorage.setItem("FBC_activeLeague", activeLeague?.name || "");
-    localStorage.setItem("FBC_finshedLeagues", JSON.stringify(finshedLeagues.map(l => l.name)));
+    localStorage.setItem("FBC_finshedLeagues", JSON.stringify((finshedLeagues || []).map(l => l.name)));
     
     // Calendar state
     localStorage.setItem("FBC_seasonCalendar", JSON.stringify({
@@ -2453,20 +2361,20 @@ function saveToStorage() {
 }
 
 function loadFromStorage() {
-    dClubs = unserialize_club_array(JSON.parse(localStorage.getItem("FBC_dClubs")));
-    clPool = unserialize_club_array(JSON.parse(localStorage.getItem("FBC_clPool")));
-    elPool = unserialize_club_array(JSON.parse(localStorage.getItem("FBC_elPool")));
-    colPool = unserialize_club_array(JSON.parse(localStorage.getItem("FBC_colPool")));
-    realChampionsLeagueClubs = unserialize_club_array(JSON.parse(localStorage.getItem("FBC_realChampionsLeagueClubs")));
-    realEuropaLeagueClubs = unserialize_club_array(JSON.parse(localStorage.getItem("FBC_realEuropaLeagueClubs")));
-    realConferenceLeagueClubs = unserialize_club_array(JSON.parse(localStorage.getItem("FBC_realConferenceLeagueClubs")));
+    dClubs = unserialize_club_array(readStorageJSON("FBC_dClubs", []));
+    clPool = unserialize_club_array(readStorageJSON("FBC_clPool", []));
+    elPool = unserialize_club_array(readStorageJSON("FBC_elPool", []));
+    colPool = unserialize_club_array(readStorageJSON("FBC_colPool", []));
+    realChampionsLeagueClubs = unserialize_club_array(readStorageJSON("FBC_realChampionsLeagueClubs", []));
+    realEuropaLeagueClubs = unserialize_club_array(readStorageJSON("FBC_realEuropaLeagueClubs", []));
+    realConferenceLeagueClubs = unserialize_club_array(readStorageJSON("FBC_realConferenceLeagueClubs", []));
 
     // Rebuild leagues
-    const leagueData = JSON.parse(localStorage.getItem("FBC_dLeagues") || []);
+    const leagueData = readStorageJSON("FBC_dLeagues", []);
     dLeagues = leagueData.map(ld => {
         const league = new League(
             ld.name,
-            [], // clubs will be populated later
+            [],
             ld.matchLimit,
             ld.promotePositions,
             ld.promotePlayoffs,
@@ -2482,8 +2390,7 @@ function loadFromStorage() {
             ld.playable,
             ld.knockoutTeams
         );
-        
-        // Restore league-specific state
+
         Object.assign(league, {
             sortedClubs: ld.sortedClubs,
             crntweek: ld.crntweek,
@@ -2494,254 +2401,145 @@ function loadFromStorage() {
             matchdaysThisSeason: ld.matchdaysThisSeason
         });
 
-        // Restore matchplan with actual club references
-        league.matchplan = ld.matchplan.map(matchPair => [
-            findClub(matchPair[0]), // Home club
-            findClub(matchPair[1])  // Away club
+        league.matchplan = (ld.matchplan || []).map(matchPair => [
+            findClubObjByName(matchPair[0]),
+            findClubObjByName(matchPair[1])
         ]);
-        
+
         return league;
     });
 
     // Rebuild tournaments
-    const tournamentData = JSON.parse(localStorage.getItem("FBC_dTournaments") || []);
+    const tournamentData = readStorageJSON("FBC_dTournaments", []);
     dTournaments = tournamentData.map(td => {
-        // Map club names to actual club objects before creating the Cup instance
-        const clubs = td.clubs.map(cName => findClub(cName)).filter(c => c);
-        
-        // Create the Cup instance with the populated clubs array
-        const cup = new Cup(
-            td.name,
-            clubs, // Pass the clubs here instead of an empty array
-            td.HasThirdPlace,
-            td.country
-        );
-        
-        // Restore additional properties
+        const clubs = (td.clubs || []).map(findClubObjByName).filter(Boolean);
+        const cup = new Cup(td.name, clubs, td.HasThirdPlace, td.country);
+
         Object.assign(cup, {
-            remainingClubs: td.remainingClubs.map(cName => findClub(cName)).filter(c => c),
+            remainingClubs: (td.remainingClubs || []).map(findClubObjByName).filter(Boolean),
             totalRounds: td.totalRounds,
-            matchplan: td.matchplan.map(m => [
-                findClub(m[0]),
-                findClub(m[1])
+            matchplan: (td.matchplan || []).map(m => [
+                findClubObjByName(m[0]),
+                findClubObjByName(m[1])
             ]),
             crntweek: td.crntweek
         });
-        
+
         return cup;
     });
 
-    // Rebuild references
-    function findClub(name) {
-        return dClubs.find(c => c.name === name) ||
-               clPool.find(c => c.name === name) ||
-               elPool.find(c => c.name === name) ||
-               colPool.find(c => c.name === name) ||
-               realChampionsLeagueClubs.find(c => c.name === name) ||
-               realEuropaLeagueClubs.find(c => c.name === name) ||
-               realConferenceLeagueClubs.find(c => c.name === name);
-    }
-
     // Reconnect league clubs
     dLeagues.forEach(league => {
-        league.clubs = leagueData.find(ld => ld.name === league.name).clubs
-            .map(cName => findClub(cName))
-            .filter(c => c);
+        const ld = leagueData.find(item => item.name === league.name);
+        league.clubs = (ld?.clubs || []).map(findClubObjByName).filter(Boolean);
     });
 
-    // Reconnect tournament clubs
-    dTournaments.forEach(tournament => {
-        const td = tournamentData.find(t => t.name === tournament.name);
-        tournament.clubs = td.clubs.map(cName => findClub(cName)).filter(c => c);
-        tournament.remainingClubs = td.remainingClubs.map(cName => findClub(cName)).filter(c => c);
-        tournament.matchplan = td.matchplan.map(m => [
-            findClub(m[0]),
-            findClub(m[1])
-        ]);
-    });
-
-    // Before your forEach loop
-    const uniqueClubNames = new Set();
-    dClubs.forEach(club => {
-        if (uniqueClubNames.has(club.name)) {
-            console.warn(`Duplicate club found: ${club.name}`);
-        }
-        uniqueClubNames.add(club.name);
-    });
-
-    //OKAY STOP CTRL Z ING HERE PLS PLS PLS PLS STOP
-    let dClubs2 = [...dClubs, ...clPool, ...elPool, ...colPool, ...realChampionsLeagueClubs, ...realEuropaLeagueClubs, ...realConferenceLeagueClubs];
-    // I SAID STOP
-
-    //RESTORING MATCEHS (try 37) try number 11 might be the one fr || nevermind 💀 but 18 is actually the one i believe || idk maybe its gonna be try 26 well see but i wouldt have my hopes up || YEAAAHHHHH TRY 37 SEEMS TO HAVE WORKED OMG YESYESYSESYES (surely i will never encounter another bug that shows me this was wrong again right) || well well well... guess what? I'm back here || 2 days later and i am still here btw || i lost count ig we are at try 400 or something
-    // Add this at the very start of loadFromStorage to see raw data
-    console.log("Initial raw clubs data:", JSON.parse(localStorage.getItem("FBC_dClubs") || "[]"));
-
-    // Modified restoration with extra debugging
-    dClubs2.forEach((club) => {
-        if(club.matches.length>0)console.log(`Before processing ${club.name} - current matches:`, club.matches);
-
+    // Restore matches and extreme-match references on all clubs
+    const allClubs = getAllClubs();
+    allClubs.forEach(club => {
         const matchSignatures = new Set();
         const restoredMatches = [];
 
-        club.matches.forEach((match, index) => {
-            // Log each match we're trying to process
-            console.log(`Processing match ${index} for ${club.name}:`, match);
-
+        (club.matches || []).forEach((match, index) => {
             if (!match || typeof match.homeClub !== 'string' || typeof match.awayClub !== 'string') {
-                console.warn(`Invalid match data at index ${index} for ${club.name}:`, match);
+                if (debug_log_everything) console.warn(`Invalid match data at index ${index} for ${club.name}:`, match);
                 return;
             }
 
             const matchSignature = `${match.homeClub}-${match.awayClub}-${match.leagueName}-${match.homeGoals}-${match.awayGoals}`;
-            
-            if (matchSignatures.has(matchSignature)) {
-                console.warn(`Found duplicate match for ${club.name}: ${matchSignature}`);
-                return;
-            }
+            if (matchSignatures.has(matchSignature)) return;
 
-            const homeClub = dClubs.find(c => c.name === match.homeClub) || clPool.find(c => c.name === match.homeClub) || elPool.find(c => c.name === match.homeClub) || colPool.find(c => c.name === match.homeClub) || realChampionsLeagueClubs.find(c => c.name === match.homeClub) || realEuropaLeagueClubs.find(c => c.name === match.homeClub) || realConferenceLeagueClubs.find(c => c.name === match.homeClub);
-            const awayClub = dClubs.find(c => c.name === match.awayClub) || clPool.find(c => c.name === match.awayClub) || elPool.find(c => c.name === match.awayClub) || colPool.find(c => c.name === match.awayClub) || realChampionsLeagueClubs.find(c => c.name === match.awayClub) || realEuropaLeagueClubs.find(c => c.name === match.awayClub) || realConferenceLeagueClubs.find(c => c.name === match.awayClub);
+            const homeClub = findClubObjByName(match.homeClub);
+            const awayClub = findClubObjByName(match.awayClub);
+            if (!homeClub || !awayClub) return;
 
-            if (!homeClub || !awayClub) {
-                console.warn(`Could not find clubs for ${match.homeClub} vs ${match.awayClub}`);
-                return;
-            }
-
-            const newMatch = new Match(
+            matchSignatures.add(matchSignature);
+            restoredMatches.push(new Match(
                 homeClub,
                 awayClub,
                 match.homeGoals,
                 match.awayGoals,
                 match.leagueName,
                 match.played
+            ));
+        });
+
+        if (club.highestVictoryMatch) {
+            club.highestVictoryMatch = new Match(
+                findClubObjByName(club.highestVictoryMatch.homeClub),
+                findClubObjByName(club.highestVictoryMatch.awayClub),
+                club.highestVictoryMatch.homeGoals,
+                club.highestVictoryMatch.awayGoals,
+                club.highestVictoryMatch.leagueName,
+                club.highestVictoryMatch.played
             );
+        }
 
-            matchSignatures.add(matchSignature);
-            restoredMatches.push(newMatch);
-        });
+        if (club.highestLossMatch) {
+            club.highestLossMatch = new Match(
+                findClubObjByName(club.highestLossMatch.homeClub),
+                findClubObjByName(club.highestLossMatch.awayClub),
+                club.highestLossMatch.homeGoals,
+                club.highestLossMatch.awayGoals,
+                club.highestLossMatch.leagueName,
+                club.highestLossMatch.played
+            );
+        }
 
-        if(club.highestVictoryMatch) club.highestVictoryMatch = new Match(
-            findClub(club.highestVictoryMatch.homeClub),
-            findClub(club.highestVictoryMatch.awayClub),
-            club.highestVictoryMatch.homeGoals,
-            club.highestVictoryMatch.awayGoals,
-            club.highestVictoryMatch.leagueName,
-            club.highestVictoryMatch.played
-        );
-
-        if(club.highestLossMatch) club.highestLossMatch = new Match(
-            findClub(club.highestLossMatch.homeClub),
-            findClub(club.highestLossMatch.awayClub),
-            club.highestLossMatch.homeGoals,
-            club.highestLossMatch.awayGoals,
-            club.highestLossMatch.leagueName,
-            club.highestLossMatch.played
-        )
-
-        // Explicitly clear and replace matches
-        club.matches = []; // Clear existing matches
         club.matches = restoredMatches;
-        if(club.matches.length>0)console.log(`After restoration ${club.name} has ${club.matches.length} matches`);
-    });
-
-    
-    // Final verification with duplicate removal
-    dClubs2.forEach(club => {
-        if(club.matches.length>0)console.log(`Final verification for ${club.name} - starting with ${club.matches.length} matches`);
-        
-        const uniqueMatches = [];
-        const seenSignatures = new Set();
-        
-        club.matches.forEach((match, index) => {
-            const signature = `${match.homeClub.name}-${match.awayClub.name}-${match.leagueName}-${match.homeGoals}-${match.awayGoals}`;
-            if (!seenSignatures.has(signature)) {
-                seenSignatures.add(signature);
-                uniqueMatches.push(match);
-            } else {
-                console.warn(`Removed duplicate in final check for ${club.name}: ${signature}`);
-            }
-        });
-
-        club.matches = uniqueMatches;
-        if(club.matches.length>0)console.log(`Final count for ${club.name}: ${club.matches.length} unique matches:`);
-        club.matches.forEach((m, i) => {
-            console.log(`${i + 1}: ${m.homeClub.name} ${m.homeGoals} - ${m.awayGoals} ${m.awayClub.name}`);
-        });
     });
 
     // Restore loaded leagues/cups
-    loadedLeagues = JSON.parse(localStorage.getItem("FBC_loadedLeagues") || [])
+    loadedLeagues = readStorageJSON("FBC_loadedLeagues", [])
         .map(name => dLeagues.find(l => l.name === name))
-        .filter(l => l);
+        .filter(Boolean);
 
-    loadedCups = JSON.parse(localStorage.getItem("FBC_loadedCups") || [])
+    loadedCups = readStorageJSON("FBC_loadedCups", [])
         .map(name => dTournaments.find(t => t.name === name))
-        .filter(t => t);
+        .filter(Boolean);
 
     // Restore active league
-    activeLeague = dLeagues.find(l => l.name === localStorage.getItem("FBC_activeLeague")) ||
-                  dTournaments.find(t => t.name === localStorage.getItem("FBC_activeLeague"));
+    const activeName = localStorage.getItem("FBC_activeLeague");
+    activeLeague = dLeagues.find(l => l.name === activeName) ||
+                  dTournaments.find(t => t.name === activeName);
 
     // Restore finished leagues
-    finshedLeagues = JSON.parse(localStorage.getItem("FBC_finshedLeagues") || [])
+    finshedLeagues = readStorageJSON("FBC_finshedLeagues", [])
         .map(name => dLeagues.find(l => l.name === name))
-        .filter(l => l);
+        .filter(Boolean);
 
     // Restore calendar
-    const rawCalendarData = localStorage.getItem("FBC_seasonCalendar");
-    console.log("Raw Calendar Data:", rawCalendarData);
-
-    const calendarData = JSON.parse(rawCalendarData || "{}");
-    console.log("Parsed Calendar Data:", calendarData);
-
-    const partakingLeagues = calendarData.partakingLeagues?.map(name => {
-        const league = dLeagues.find(l => l.name === name);
-        const tournament = dTournaments.find(t => t.name === name);
-        console.log("Matching League or Tournament for", name, ":", league || tournament);
-        return league || tournament;
-    }) || [];
-
-    console.log("Final League/Tournament Array:", partakingLeagues);
+    const calendarData = readStorageJSON("FBC_seasonCalendar", {});
+    const partakingLeagues = (calendarData.partakingLeagues || [])
+        .map(name => dLeagues.find(l => l.name === name) || dTournaments.find(t => t.name === name))
+        .filter(Boolean);
 
     seasonCalendar = new Calendar();
+    seasonCalendar.partakingLeagues = partakingLeagues;
+    if (calendarData.calendar) seasonCalendar.Calendar = calendarData.calendar;
+    if (calendarData.calendarIndex !== undefined) seasonCalendar.calendarIndex = calendarData.calendarIndex;
 
-    if (partakingLeagues){
-        console.log("Restoring partaking leagues...");
-        seasonCalendar.partakingLeagues = partakingLeagues;
-    }
+    // Restore season tracking as numbers
+    currentSeason = parseInt(localStorage.getItem("FBC_currentSeason"), 10) || 1;
+    currentYear = parseInt(localStorage.getItem("FBC_currentYear"), 10) || latestYear;
+    firstYear = parseInt(localStorage.getItem("FBC_firstYear"), 10) || currentYear;
 
-    if (calendarData.calendar) {
-        console.log("Restoring calendar data...");
-        seasonCalendar.Calendar = calendarData.calendar;
-    }
-
-    if (calendarData.calendarIndex !== undefined) {
-        console.log("Setting calendarIndex:", calendarData.calendarIndex);
-        seasonCalendar.calendarIndex = calendarData.calendarIndex;
-    }
-
-    //restore season tracking
-    currentSeason = localStorage.getItem("FBC_currentSeason");
-    currentYear = localStorage.getItem("FBC_currentYear");
-    firstYear = localStorage.getItem("FBC_firstYear");
-
-    //restore season manager
+    // Restore season manager
     seasonManager = new SeasonManager();
 
     // Restore settings
     isSeasonOver = localStorage.getItem("FBC_isSeasonOver") === "true";
-    userRandomness = parseFloat(localStorage.getItem("FBC_userRandomness") || 13.5);
+    userRandomness = parseFloat(localStorage.getItem("FBC_userRandomness") || "13.5");
     show_color_in_match_list = localStorage.getItem("FBC_show_color_in_match_list") === "true";
-    
+
     // Restore debug flags
-    const debugFlags = JSON.parse(localStorage.getItem("FBC_debug_flags") || "{}");
+    const debugFlags = readStorageJSON("FBC_debug_flags", {});
     debug_fast_skip = debugFlags.fast_skip || false;
     debug_console_tables = debugFlags.console_tables || false;
     debug_log_everything = debugFlags.log_everything || false;
 
-    //restore trophy winners
-    trophyWinners = JSON.parse(localStorage.getItem("FBC_trophyWinners") || "{}");
+    // Restore trophy winners
+    trophyWinners = readStorageJSON("FBC_trophyWinners", {});
 
     // Initialize UI
     updateDropdownOptions();
@@ -2765,24 +2563,25 @@ function loadFromStorage() {
     console.log("Game state loaded successfully!");
 }
 
+/** Return all clubs across domestic and international pools. */
+function getAllClubs() {
+    return [
+        ...dClubs,
+        ...clPool,
+        ...elPool,
+        ...colPool,
+        ...realChampionsLeagueClubs,
+        ...realEuropaLeagueClubs,
+        ...realConferenceLeagueClubs
+    ];
+}
+
 function findClubObjByName(name) {
-    return dClubs.find(c => c.name === name) ||
-           clPool.find(c => c.name === name) ||
-           elPool.find(c => c.name === name) ||
-           colPool.find(c => c.name === name) ||
-           realChampionsLeagueClubs.find(c => c.name === name) ||
-           realEuropaLeagueClubs.find(c => c.name === name) ||
-           realConferenceLeagueClubs.find(c => c.name === name);
+    return getAllClubs().find(c => c.name === name);
 }
 
 function findClubObjByDisplayName(name) {
-    return dClubs.find(c => c.displayName === name) ||
-           clPool.find(c => c.displayName === name) ||
-           elPool.find(c => c.displayName === name) ||
-           colPool.find(c => c.displayName === name) ||
-           realChampionsLeagueClubs.find(c => c.displayName === name) ||
-           realEuropaLeagueClubs.find(c => c.displayName === name) ||
-           realConferenceLeagueClubs.find(c => c.displayName === name);
+    return getAllClubs().find(c => c.displayName === name);
 }
 
 function showInfo(flag, country) {
@@ -3056,16 +2855,10 @@ function simulateMatch(homeTeamName, awayTeamName) {
     const awayTeam = findClubObjByDisplayName(awayTeamName);
     if (!homeTeam || !awayTeam) { console.error("Team not found"); return null; }
 
-    const rH = homeTeam.hardcodedRating;
-    const rA = awayTeam.hardcodedRating;
-
-    const homeLambda = SIM_HOME_BASE * Math.pow(Math.min(rH / rA, SIM_RATIO_CAP), SIM_K)
-                       * (SIM_FORM_MIN + Math.random() * SIM_FORM_RANGE);
-    const awayLambda = SIM_AWAY_BASE * Math.pow(Math.min(rA / rH, SIM_RATIO_CAP), SIM_K)
-                       * (SIM_FORM_MIN + Math.random() * SIM_FORM_RANGE);
-
-    const homeGoals = Math.min(poisson(homeLambda), SIM_MAX_GOALS);
-    const awayGoals = Math.min(poisson(awayLambda), SIM_MAX_GOALS);
+    const { homeGoals, awayGoals, homeLambda, awayLambda } = simulateMatchGoals(
+        homeTeam.hardcodedRating,
+        awayTeam.hardcodedRating
+    );
 
     if (debug_log_everything) {
         console.log(`Sim: ${homeTeamName} (λ=${homeLambda.toFixed(2)}) ${homeGoals}–${awayGoals} ${awayTeamName} (λ=${awayLambda.toFixed(2)})`);
@@ -3147,60 +2940,65 @@ function makeDraggable(windowDiv, headerEl, closeButton) {
     };
 }
 
-function showSeasonalDiagram(list, leagueName, clubname = "Diagram") {
-    // Create the popup window
+/** Create a draggable Win95-style popup window with a title bar and close button. */
+function createWin95PopupWindow(titleText) {
     const windowDiv = document.createElement('div');
     windowDiv.className = 'win95-window';
 
-    // Find league object
-    const leagueObj = dLeagues.find(league => league.name === leagueName);
-    if (!leagueObj) throw new Error(`League ${leagueName} not found in dLeagues.`);
+    const header = document.createElement("h1");
+    header.textContent = titleText;
+    header.classList.add("win95-window-title");
 
-    // Calculate dynamic height and width
-    const height = leagueObj.clubs.length;
-    const width = Math.min((leagueObj.clubs.length - 1) * leagueObj.terms, leagueObj.matchLimit);
-
-    // Title bar with club name
-    const clubHeader = document.createElement("h1");
-    clubHeader.textContent = findClubObjByName(clubname).displayName;
-    clubHeader.classList.add("win95-window-title");
-
-    // Close button
     const closeButton = document.createElement("button");
     closeButton.textContent = "X";
     closeButton.classList.add("win95-close");
-    clubHeader.appendChild(closeButton);
+    header.appendChild(closeButton);
 
-    // Content area
     const contentDiv = document.createElement('div');
     contentDiv.className = 'win95-content';
 
-    // Grid
+    windowDiv.appendChild(header);
+    windowDiv.appendChild(contentDiv);
+    document.body.appendChild(windowDiv);
+
+    const cleanupDrag = makeDraggable(windowDiv, header, closeButton);
+    closeButton.onclick = () => {
+        document.body.removeChild(windowDiv);
+        cleanupDrag();
+    };
+
+    return { windowDiv, contentDiv };
+}
+
+function showSeasonalDiagram(list, leagueName, clubname = "Diagram") {
+    const positions = list || [];
+    const leagueObj = dLeagues.find(league => league.name === leagueName);
+    if (!leagueObj) throw new Error(`League ${leagueName} not found in dLeagues.`);
+
+    const height = leagueObj.clubs.length;
+    const width = Math.min((leagueObj.clubs.length - 1) * leagueObj.terms, leagueObj.matchLimit);
+
+    const { contentDiv } = createWin95PopupWindow(findClubObjByName(clubname)?.displayName || clubname);
+
     const gridDiv = document.createElement('div');
     gridDiv.className = 'diagram-grid';
-
-    // Dynamically set grid template properties
-    gridDiv.style.gridTemplateColumns = `repeat(${width}, 20px)`; // Dynamic columns
-    gridDiv.style.gridTemplateRows = `repeat(${height}, 20px)`;   // Dynamic rows
-
-    gridDiv.style.maxWidth = '800px'; // Example max width
+    gridDiv.style.gridTemplateColumns = `repeat(${width}, 20px)`;
+    gridDiv.style.gridTemplateRows = `repeat(${height}, 20px)`;
+    gridDiv.style.maxWidth = '800px';
     gridDiv.style.maxHeight = '500px';
     gridDiv.style.overflow = 'auto';
 
-    // Populate the grid
     for (let row = 0; row < height; row++) {
       for (let col = 0; col < width; col++) {
         const cell = document.createElement('div');
         cell.className = 'grid-cell';
-        // Check if this column has a list entry
-        if (col < list.length) {
-          const n = list[col]; // Value between 1 and height
-          // Fill if row index (0-based) is >= n-1
-          if (row == n-1) {
+        if (col < positions.length) {
+          const n = positions[col];
+          if (row == n - 1) {
               cell.style.color = 'white';
               cell.style.alignContent = 'center';
               cell.style.textAlign = 'center';
-              cell.innerHTML = n;
+              cell.textContent = n;
           }
           if (row >= n - 1) {
             cell.classList.add('filled');
@@ -3210,46 +3008,19 @@ function showSeasonalDiagram(list, leagueName, clubname = "Diagram") {
       }
     }
 
-    // Assemble the popup
-    windowDiv.appendChild(clubHeader);
     contentDiv.appendChild(gridDiv);
-    windowDiv.appendChild(contentDiv);
-    document.body.appendChild(windowDiv);
-
-    const cleanupDrag = makeDraggable(windowDiv, clubHeader, closeButton);
-    closeButton.onclick = () => {
-        document.body.removeChild(windowDiv);
-        cleanupDrag();
-    };
 }
 
 function showHistoricalDiagram(club) {
-    // Create the popup window
-    const windowDiv = document.createElement('div');
-    windowDiv.className = 'win95-window';
+    const { contentDiv } = createWin95PopupWindow(club.displayName);
 
-    // Title bar with club name
-    const clubHeader = document.createElement("h1");
-    clubHeader.textContent = club.displayName;
-    clubHeader.classList.add("win95-window-title");
-
-    // Close button
-    const closeButton = document.createElement("button");
-    closeButton.textContent = "X";
-    closeButton.classList.add("win95-close");
-    clubHeader.appendChild(closeButton);
-
-    // Content area
-    const contentDiv = document.createElement('div');
-    contentDiv.className = 'win95-content';
-
-    // Canvas for line diagram
     const canvas = document.createElement('canvas');
     canvas.width = 700;
     canvas.height = 400;
     canvas.style.display = 'block';
     canvas.style.margin = '0 auto';
-    
+    contentDiv.appendChild(canvas);
+
     //line start
     function drawLineDiagram(values, canvasElement) {
         const ctx = canvasElement.getContext('2d');
@@ -3419,26 +3190,9 @@ function showHistoricalDiagram(club) {
     }
     
     // const rawData = [[3,4],[3,1],[2,1],[1,10],[1,12],[1,17],[2,3],[1,15],[1,18],[2,5],[2,13],[2,16],[3,1],[2,18],[3,3],[3,3],[3,6]];
-    // const rawData = [[2,10],[2,11],[2,15],[2,7],[1,16]]
     const rawData = club.historicalPositionsMainLeague;
     const data = transformHistoricalArray(rawData);
-    console.log(data);
-    
-    // Draw the line diagram
     drawLineDiagram(data, canvas);
-    //line end
-    
-    // Assemble the popup
-    windowDiv.appendChild(clubHeader);
-    contentDiv.appendChild(canvas);
-    windowDiv.appendChild(contentDiv);
-    document.body.appendChild(windowDiv);
-
-    const cleanupDrag = makeDraggable(windowDiv, clubHeader, closeButton);
-    closeButton.onclick = () => {
-        document.body.removeChild(windowDiv);
-        cleanupDrag();
-    };
 }
 
 function transformHistoricalArray(arr) {
