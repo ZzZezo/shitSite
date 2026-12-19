@@ -792,38 +792,26 @@ class SeasonManager {
     constructor() {
     }
 
-    async handleSeasonTransition() {
-        // Store the current standings before resetting
-        const leagueStandings = {};
-        dLeagues.forEach(league => {
-            leagueStandings[league.name] = [...league.sortedClubs];
-        });
-
-        //store all club standings to their historical positions so you can track their development
+    recordHistoricalPositions() {
         dLeagues.forEach(league => {
             league.clubs.forEach(club => {
-                let posAtSeasonEnd = -69;
                 if (!club.historicalPositions[league.name]) {
                     club.historicalPositions[league.name] = [];
                 }
-                if(club.seasonalPositions[league.name]){
-                    posAtSeasonEnd = club.seasonalPositions[league.name][club.seasonalPositions[league.name].length-1];
-                }
-                else{
-                    //get current position from sorted clubs list in the league instead
-                    posAtSeasonEnd = league.sortedClubs.findIndex(c => c.name === club.name) + parseInt(1);
-                }
+                const posAtSeasonEnd = club.seasonalPositions[league.name]
+                    ? club.seasonalPositions[league.name][club.seasonalPositions[league.name].length - 1]
+                    : league.sortedClubs.findIndex(c => c.name === club.name) + 1;
 
                 club.historicalPositions[league.name].push(posAtSeasonEnd);
 
-                //MAIN LEAGUE
                 if (league.association != "UCL" && league.association != "UEL" && league.association != "UCoL") {
                     club.historicalPositionsMainLeague.push([club.currentLeagueLevel, posAtSeasonEnd]);
                 }
-            })
-        })
-        
-        // Group leagues by association
+            });
+        });
+    }
+
+    groupLeaguesByAssociation() {
         const leaguesByAssociation = {};
         dLeagues.forEach(league => {
             if (!leaguesByAssociation[league.association]) {
@@ -831,91 +819,93 @@ class SeasonManager {
             }
             leaguesByAssociation[league.association].push(league);
         });
-        
-        // Handle each association separately
         for (const association in leaguesByAssociation) {
-            // Sort leagues inside association
-            const sortedLeagues = leaguesByAssociation[association].sort((a, b) => a.level - b.level);
-            
+            leaguesByAssociation[association].sort((a, b) => a.level - b.level);
+        }
+        return leaguesByAssociation;
+    }
+
+    awardLeagueChampion(league) {
+        if (!league.hasChampion || league.sortedClubs.length === 0) return;
+        const champion = this.getClubFromPosition(league, 1);
+        if (champion) {
+            console.log("%c" + league.name + " Champion: " + champion.name, "color:green");
+            champion.addTrophy(`${league.name} Champion`, currentYear);
+        }
+    }
+
+    applyPromotionsAndRelegations(currentLeague, higherLeague, lowerLeague, clubsToPromote, clubsToRelegate) {
+        if (clubsToPromote.length > 0 && higherLeague) {
+            console.log("%c" + currentLeague.name + " Promotion:", "color:cornflowerblue");
+            // Cap rating at the 40th percentile of the higher league to prevent chain promotions
+            const higherRatings = higherLeague.clubs.map(c => c.hardcodedRating).sort((a, b) => a - b);
+            const promotionCap = higherRatings[Math.floor(higherRatings.length * 0.40)] ?? Infinity;
+            clubsToPromote.forEach(club => {
+                console.log(club.name);
+                currentLeague.removeClub(club);
+                higherLeague.addClub(club);
+                club.hardcodedRating = Math.min(club.hardcodedRating + 15, promotionCap);
+                club.currentLeagueLevel--;
+                club.justGotPromoted = true;
+            });
+        }
+
+        if (clubsToRelegate.length > 0 && lowerLeague) {
+            console.log("%c" + currentLeague.name + " Relegation:", "color:cornflowerblue");
+            clubsToRelegate.forEach(club => {
+                console.log(club.name);
+                currentLeague.removeClub(club);
+                lowerLeague.addClub(club);
+                club.hardcodedRating -= 16;
+                club.currentLeagueLevel++;
+                club.justGotRelegated = true;
+            });
+        }
+    }
+
+    updateEndOfSeasonRatings() {
+        dLeagues.forEach(league => {
+            league.clubs.forEach(club => {
+                const isDomestic = league.association != "UCL" && league.association != "UEL" && league.association != "UCoL";
+                if (isDomestic && !club.justGotPromoted && !club.justGotRelegated) {
+                    club.updateRatingByLeagueDevelopment(league);
+                }
+                club.justGotPromoted = false;
+                club.justGotRelegated = false;
+            });
+        });
+    }
+
+    async handleSeasonTransition() {
+        const leagueStandings = {};
+        dLeagues.forEach(league => {
+            leagueStandings[league.name] = [...league.sortedClubs];
+        });
+
+        this.recordHistoricalPositions();
+
+        const leaguesByAssociation = this.groupLeaguesByAssociation();
+        for (const association in leaguesByAssociation) {
+            const sortedLeagues = leaguesByAssociation[association];
             for (let i = 0; i < sortedLeagues.length; i++) {
                 const currentLeague = sortedLeagues[i];
                 const lowerLeague = sortedLeagues[i + 1];
                 const higherLeague = sortedLeagues[i - 1];
 
-                // Use stored standings for league
                 currentLeague.sortedClubs = leagueStandings[currentLeague.name];
+                this.awardLeagueChampion(currentLeague);
 
-                // Handle trophies
-                if(currentLeague.hasChampion && currentLeague.sortedClubs.length>0){
-                    const champion = this.getClubFromPosition(currentLeague, 1);
-                    console.log(currentLeague.sortedClubs[0]);
-                    if(champion){
-                        console.log("%c"+currentLeague.name + " Champion: "+champion.name,"color:green")
-                        champion.addTrophy(`${currentLeague.name} Champion`, currentYear);
-                    }
-                }
-
-                // Handle promotion+relegation
-                
-                // Get the clubs to be relegated/promoted directly
                 const clubsToRelegate = this.getClubsToRelegate(currentLeague);
                 const clubsToPromote = this.getClubsToPromote(currentLeague);
-                
-                // Handle playoff promotions/relegations
                 await this.handlePlayoffs(currentLeague, lowerLeague, higherLeague);
-
-                // Handle promotion
-                if (clubsToPromote.length > 0 && higherLeague) {
-                    console.log("%c"+currentLeague.name + " Promotion:","color:cornflowerblue")
-                    // Cap rating at the 40th percentile of the higher league so promoted clubs
-                    // always start near the bottom and have to earn their place — prevents chain promotions
-                    const higherRatings = higherLeague.clubs.map(c => c.hardcodedRating).sort((a,b) => a-b);
-                    const promotionCap = higherRatings[Math.floor(higherRatings.length * 0.40)] ?? Infinity;
-                    clubsToPromote.forEach(club => {
-                        console.log(club.name);
-                        currentLeague.removeClub(club);
-                        higherLeague.addClub(club);
-                        //give the club a rating upgrade, as e.g. new sponsors might be interested in it or whatever #rating_update
-                        club.hardcodedRating = Math.min(club.hardcodedRating + 15, promotionCap);
-                        club.currentLeagueLevel--;
-                        club.justGotPromoted = true;
-                    });
-                }
-
-                // Handle relegation
-                if (clubsToRelegate.length > 0 && lowerLeague) {
-                    console.log("%c"+currentLeague.name + " Relegation:","color:cornflowerblue")
-                    clubsToRelegate.forEach(club => {
-                        console.log(club.name);
-                        currentLeague.removeClub(club);
-                        lowerLeague.addClub(club);
-                        //give the club a rating downgrade, as e.g. players leave, sponsors jump off or whatever #rating_update
-                        club.hardcodedRating-=16;
-                        club.currentLeagueLevel++;
-                        club.justGotRelegated = true;
-                    });
-                }
+                this.applyPromotionsAndRelegations(currentLeague, higherLeague, lowerLeague, clubsToPromote, clubsToRelegate);
             }
         }
 
-        //update club ratings
-        //note this is not the only place where the rating gets updated. search for "rating_update" to find all places
-        dLeagues.forEach(league => {
-            league.clubs.forEach(club => {
-                if(league.association != "UCL" && league.association != "UEL" && league.association != "UCoL" && !club.justGotPromoted && !club.justGotRelegated) club.updateRatingByLeagueDevelopment(league);
-                club.justGotPromoted = false;
-                club.justGotRelegated = false;
-            })
-        })
-
-        // Reset league statistics for the new season after all promotions/relegations are done
+        this.updateEndOfSeasonRatings();
         this.resetLeagueStats();
-        
-        //reset cups as well
-        dTournaments.forEach(cup => {
-            cup.resetCup();
-        });
-        
+        dTournaments.forEach(cup => cup.resetCup());
+
         return 1;
     }
 
@@ -1059,79 +1049,62 @@ class SeasonManager {
 }
 
 
-async function calculateInput() { //called when the calculate button is pressed, turns user input into actual matches
-    const leagueName = activeLeague.name;
-    const league = activeLeague;
-    let todaysMatches = [];
-    let todaysWinnerNames = [];
-    if (!league) {
-        throw new Error(`League ${leagueName} not found.`);
-    }
-    
+async function readMatchInputsFromDOM(league) {
+    const leagueName = league.name;
+    const todaysMatches = [];
+    const todaysWinnerNames = [];
     const container = document.getElementById("inputContainer");
-    for (let innerContainer of container.children) {
-        if (innerContainer.tagName !== 'DIV') {
-            continue; //skip Calc Button and other non-DIV elements
-        }
+
+    for (const innerContainer of container.children) {
+        if (innerContainer.tagName !== 'DIV') continue;
+
         const homeClubName = innerContainer.children[0].value;
         const awayClubName = innerContainer.children[3].value;
         const homeGoals = parseInt(innerContainer.children[1].value);
         const awayGoals = parseInt(innerContainer.children[4].value);
-        
-        // Search for clubs in dClubs first, then in the pools if not found
-        let homeClub = findClubObjByDisplayName(homeClubName);
-        
-        let awayClub = findClubObjByDisplayName(awayClubName);
 
+        const homeClub = findClubObjByDisplayName(homeClubName);
+        const awayClub = findClubObjByDisplayName(awayClubName);
         if (!homeClub || !awayClub) {
             throw new Error(`One or both clubs (${homeClubName}, ${awayClubName}) not found in dClubs or pools.`);
         }
-
-        // Check if both clubs are in the league
-        const homeClubInLeague = league.clubs.includes(homeClub);
-        const awayClubInLeague = league.clubs.includes(awayClub);
-
-        if (!homeClubInLeague || !awayClubInLeague) {
+        if (!league.clubs.includes(homeClub) || !league.clubs.includes(awayClub)) {
             throw new Error(`One or both clubs (${homeClubName}, ${awayClubName}) are not in the ${leagueName} league.`);
         }
         if (homeGoals < 0 || awayGoals < 0) {
             throw new Error("Goals cannot be negative.");
         }
-
         if (isNaN(homeGoals) || isNaN(awayGoals)) {
-            throw new Error("Goals cannot be empty."); //also throws when goals entered are not an int
+            throw new Error("Goals cannot be empty.");
         }
 
-        if (homeGoals > awayGoals) todaysWinnerNames.push(homeClub.name);
-        else if (homeGoals < awayGoals) todaysWinnerNames.push(awayClub.name);
-        else if (homeGoals === awayGoals && league.isInKnockoutPhase) {
-            // Handle penalty shootout asynchronously
+        if (homeGoals > awayGoals) {
+            todaysWinnerNames.push(homeClub.name);
+        } else if (homeGoals < awayGoals) {
+            todaysWinnerNames.push(awayClub.name);
+        } else if (league.isInKnockoutPhase) {
             const winner = await new Promise((resolve) => {
                 createPopup(
-                    leagueName, // Use leagueName instead of this.name
+                    leagueName,
                     "Who wins in Penalty Shootout?",
                     2,
                     [homeClub.displayName, awayClub.displayName],
-                    [
-                        () => resolve(homeClub),
-                        () => resolve(awayClub),
-                    ]
+                    [() => resolve(homeClub), () => resolve(awayClub)]
                 );
             });
             todaysWinnerNames.push(winner.name);
             closePopup();
         }
 
-        // Proceed with creating and handling the match if both clubs are in the league
-        const match = new Match(homeClub, awayClub, homeGoals, awayGoals, leagueName);
-        todaysMatches.push(match);
-    };  
-    todaysMatches.forEach(match => {
-        match.handleMatch();
-    }); 
-    
-    // Output the league table sorted by points
-    const sortedClubs = league.clubs.map(club => ({
+        todaysMatches.push(new Match(homeClub, awayClub, homeGoals, awayGoals, leagueName));
+    }
+
+    return { todaysMatches, todaysWinnerNames };
+}
+
+function sortLeagueClubs(league) {
+    const leagueName = league.name;
+    return league.clubs.map(club => ({
         name: club.name,
         points: club.leagueStats[leagueName][0],
         goaldif: club.leagueStats[leagueName][1] - club.leagueStats[leagueName][2],
@@ -1141,76 +1114,78 @@ async function calculateInput() { //called when the calculate button is pressed,
         draws: club.leagueStats[leagueName][4],
         losses: club.leagueStats[leagueName][5]
     })).sort((a, b) => {
-        if (b.points !== a.points) {
-            return b.points - a.points; //sort by points
-        }
-        if (b.goaldif !== a.goaldif) {
-            return b.goaldif - a.goaldif; //if points equal sort by goaldif
-        }
-        if (b.goals !== a.goals) {
-            return b.goals - a.goals; //if goaldif equal sort by goals shot
-        }
-        if (b.conceded !== a.conceded) {
-            return a.conceded - b.conceded; //if equal amount of goals sort by conceded goals
-        }
-        if (b.wins !== a.wins) {
-            return b.wins - a.wins; //if equal amnt of conceded goals sort by victories
-        }
-        return a.losses - b.losses; //else sort by who lost the least games
+        if (b.points !== a.points) return b.points - a.points;
+        if (b.goaldif !== a.goaldif) return b.goaldif - a.goaldif;
+        if (b.goals !== a.goals) return b.goals - a.goals;
+        if (b.conceded !== a.conceded) return a.conceded - b.conceded;
+        if (b.wins !== a.wins) return b.wins - a.wins;
+        return a.losses - b.losses;
     });
+}
 
-    // @UEFA: Handle knockout phase
-    if (league.knockoutTeams > 0) {
-        if (league.matchLimit === league.crntweek + 1 && !league.isInKnockoutPhase) {
-            console.log(league.name + " knockout phase started");
-            league.isInKnockoutPhase = true;
+function advanceKnockoutPhase(league, sortedClubs, todaysWinnerNames) {
+    if (league.knockoutTeams <= 0) return;
 
-            const top16Teams = sortedClubs.slice(0, league.knockoutTeams);
-            league.knockoutTeamsList = top16Teams.map(team => team.name);
-            top16Teams.sort(() => Math.random() - 0.5);
-            const matchplanIndex = (league.crntweek + 1) * league.clubs.length / 2;
-            for (let i = 0; i < league.knockoutTeams / 2; i++) {
-                league.matchplan[matchplanIndex + i] = [top16Teams[i], top16Teams[league.knockoutTeams - i - 1]];
-            }
-        } else if (league.isInKnockoutPhase) {
-            console.log("okay so we just played a knockout round for " + league.name);
-            const advancingTeams = todaysWinnerNames;
-            if(debug_log_everything)console.log("Advancing Teams: " + advancingTeams); //DEBUG
-            league.knockoutTeamsList = [...advancingTeams];
-            if(debug_log_everything)console.log("Teams Left: " +league.knockoutTeamsList); //DEBUG
-            advancingTeams.sort(() => Math.random() - 0.5);
-            if(debug_log_everything)console.log("Shuffled List of Advancing Teams: " + advancingTeams); //DEBUG
-            if(debug_log_everything)console.log("Length of Advancing Teams List: " + advancingTeams.length); //DEBUG
-            if (advancingTeams.length === 1) {
-                const LeagueChampion = findClubObjByName(advancingTeams[0]);
-                LeagueChampion.addTrophy(`${league.name} Winner`, currentYear+1);
-                //give champion a rating upgrade #rating_update
-                if(league.name == "Champions League") LeagueChampion.hardcodedRating+=25;
-                else if(league.name == "Europa League") LeagueChampion.hardcodedRating+=18;
-                else LeagueChampion.hardcodedRating+=12;
-                console.log(LeagueChampion + " has won " + league.name);
-            }
-            let index = league.matchplan.findIndex(item => item[0] === null && item[1] === null);
-            if(index<0) index = league.matchplan.findIndex(item => item[0] === undefined && item[1] === undefined);
-            if(debug_log_everything)console.log("Index: " + index); //DEBUG
-            if(debug_log_everything)console.log("Matchplan: "); //DEBUG
-            if(debug_log_everything)console.log(league.matchplan); //DEBUG
-            for (let i = 0; i < advancingTeams.length / 2; i++) {
-                if(debug_log_everything)console.log("Next up: " + advancingTeams[i] + " vs " + advancingTeams[advancingTeams.length - i - 1]); //DEBUG
-                league.matchplan[index + i] = [
-                    { name: advancingTeams[i] }, 
-                    { name: advancingTeams[advancingTeams.length - i - 1] }
-                ];
-            }
-            if(debug_log_everything)console.log("The Matchplan now: "); //DEBUG
-            if(debug_log_everything)console.log(league.matchplan); //DEBUG
+    if (league.matchLimit === league.crntweek + 1 && !league.isInKnockoutPhase) {
+        console.log(league.name + " knockout phase started");
+        league.isInKnockoutPhase = true;
+
+        const topTeams = sortedClubs.slice(0, league.knockoutTeams);
+        league.knockoutTeamsList = topTeams.map(team => team.name);
+        topTeams.sort(() => Math.random() - 0.5);
+        const matchplanIndex = (league.crntweek + 1) * league.clubs.length / 2;
+        for (let i = 0; i < league.knockoutTeams / 2; i++) {
+            league.matchplan[matchplanIndex + i] = [topTeams[i], topTeams[league.knockoutTeams - i - 1]];
         }
+        return;
     }
-    
+
+    if (!league.isInKnockoutPhase) return;
+
+    console.log("okay so we just played a knockout round for " + league.name);
+    const advancingTeams = todaysWinnerNames;
+    league.knockoutTeamsList = [...advancingTeams];
+    advancingTeams.sort(() => Math.random() - 0.5);
+
+    if (debug_log_everything) {
+        console.log("Advancing Teams:", advancingTeams);
+    }
+
+    if (advancingTeams.length === 1) {
+        const leagueChampion = findClubObjByName(advancingTeams[0]);
+        leagueChampion.addTrophy(`${league.name} Winner`, currentYear + 1);
+        if (league.name == "Champions League") leagueChampion.hardcodedRating += 25;
+        else if (league.name == "Europa League") leagueChampion.hardcodedRating += 18;
+        else leagueChampion.hardcodedRating += 12;
+        console.log(leagueChampion + " has won " + league.name);
+    }
+
+    let index = league.matchplan.findIndex(item => item[0] === null && item[1] === null);
+    if (index < 0) index = league.matchplan.findIndex(item => item[0] === undefined && item[1] === undefined);
+
+    for (let i = 0; i < advancingTeams.length / 2; i++) {
+        league.matchplan[index + i] = [
+            { name: advancingTeams[i] },
+            { name: advancingTeams[advancingTeams.length - i - 1] }
+        ];
+    }
+}
+
+async function calculateInput() {
+    const league = activeLeague;
+    if (!league) {
+        throw new Error(`League ${activeLeague?.name} not found.`);
+    }
+
+    const { todaysMatches, todaysWinnerNames } = await readMatchInputsFromDOM(league);
+    todaysMatches.forEach(match => match.handleMatch());
+
+    const sortedClubs = sortLeagueClubs(league);
+    advanceKnockoutPhase(league, sortedClubs, todaysWinnerNames);
+
     if (debug_console_tables || debug_log_everything) console.table(sortedClubs);
     updateTabel(sortedClubs, league);
     league.updateStats(sortedClubs);
-    if (debug_log_everything) console.log("CALL C");
     matchesCalculated(league);
 }
 
@@ -1427,113 +1402,91 @@ function updateDropdownOptionsByList(list){
     dropdown.style.display = "inline";
 }
 
-function updateTabel(sortedClubs,league){
-    document.getElementById("LeagueTable").style.display = "block";
-    //I know whats coming now is ass as fuck but i did that at 4am or so pls-
-    //well do that better eventually. first things first.
+function getTablePositionBackground(league, position) {
+    const zones = [
+        [league.promotePositions, promoteColor],
+        [league.promotePlayoffs, promoteplayoffColor],
+        [league.relegatePositions, relegateColor],
+        [league.relegatePlayoffs, relegateplayoffColor],
+        [league.CLPositions, CLColor],
+        [league.ELPositions, ELColor],
+        [league.CoLPositions, CoLColor]
+    ];
+    for (const [positions, color] of zones) {
+        if (positions.includes(position)) return color;
+    }
+    return null;
+}
+
+function createLeagueTableRow(club, position, league) {
+    const clubObj = findClubObjByName(club.name);
+    const row = document.createElement("tr");
+
+    const nameCell = document.createElement("td");
+    if (clubObj.logoURL !== "EMPTY") {
+        const logoImg = document.createElement("img");
+        logoImg.src = clubObj.logoURL;
+        logoImg.alt = `${clubObj.name} logo`;
+        logoImg.id = "clubLogoTable";
+        nameCell.appendChild(logoImg);
+    }
+    const nameBold = document.createElement("b");
+    nameBold.textContent = clubObj.displayName;
+    nameCell.appendChild(nameBold);
+
+    const pointsCell = document.createElement("td");
+    const pointsBold = document.createElement("b");
+    pointsBold.textContent = club.points;
+    pointsCell.appendChild(pointsBold);
+
+    const makeTextCell = (val) => {
+        const td = document.createElement("td");
+        td.textContent = val;
+        return td;
+    };
+
+    const cells = [
+        makeTextCell(position),
+        nameCell,
+        makeTextCell(+league.crntweek),
+        pointsCell,
+        makeTextCell(club.goaldif),
+        makeTextCell(club.goals),
+        makeTextCell(club.conceded),
+        makeTextCell(club.wins),
+        makeTextCell(club.draws),
+        makeTextCell(club.losses)
+    ];
+
+    const bgColor = getTablePositionBackground(league, position);
+    const isChampion = position === 1 && league.hasChampion;
+
+    cells.forEach(cell => {
+        cell.onclick = () => updateClubInfo(activeLeague.sortedClubs[position - 1]);
+        if (isChampion) cell.style.color = championColor;
+        if (bgColor) cell.style.backgroundColor = bgColor;
+        row.appendChild(cell);
+    });
+
+    return row;
+}
+
+function updateTabel(sortedClubs, league) {
     const tableBody = document.getElementById("LeagueTable");
+    tableBody.style.display = "block";
     tableBody.innerHTML = "";
+    if (league.isInKnockoutPhase) return;
+
     const theadrow = document.createElement("tr");
-    const positionHeader = document.createElement("th");
-    positionHeader.textContent = "Pos.";
-    const nameHeader = document.createElement("th");
-    nameHeader.textContent = "Name";
-    const playedHeader = document.createElement("th");
-    playedHeader.textContent = "M";
-    const pointsHeader = document.createElement("th");
-    pointsHeader.textContent = "Pts.";
-    const goalDiffHeader = document.createElement("th");
-    goalDiffHeader.textContent = "+/-";
-    const goalsHeader = document.createElement("th");
-    goalsHeader.textContent = "Goals";
-    const concededHeader = document.createElement("th");
-    concededHeader.textContent = "Rcvd.";
-    const winsHeader = document.createElement("th");
-    winsHeader.textContent = "W";
-    const drawsHeader = document.createElement("th");
-    drawsHeader.textContent = "D";
-    const lossesHeader = document.createElement("th");
-    lossesHeader.textContent = "L";
-    theadrow.appendChild(positionHeader);
-    theadrow.appendChild(nameHeader);
-    theadrow.appendChild(playedHeader);
-    theadrow.appendChild(pointsHeader);
-    theadrow.appendChild(goalDiffHeader);
-    theadrow.appendChild(goalsHeader);
-    theadrow.appendChild(concededHeader);
-    theadrow.appendChild(winsHeader);
-    theadrow.appendChild(drawsHeader);
-    theadrow.appendChild(lossesHeader);
-    if(!league.isInKnockoutPhase)tableBody.appendChild(theadrow);
-    sortedClubs.forEach(club => {
-        let clubObj = findClubObjByName(club.name);
-        const row = document.createElement("tr");
-        const positionCell = document.createElement("td");
-        positionCell.textContent = sortedClubs.indexOf(club)+1;
-        const nameCell = document.createElement("td");
+    ["Pos.", "Name", "M", "Pts.", "+/-", "Goals", "Rcvd.", "W", "D", "L"].forEach(label => {
+        const th = document.createElement("th");
+        th.textContent = label;
+        theadrow.appendChild(th);
+    });
+    tableBody.appendChild(theadrow);
 
-        if(clubObj.logoURL != "EMPTY") {
-            nameCell.innerHTML = `<img src="${clubObj.logoURL}" alt="${clubObj.name} logo" id="clubLogoTable">`;
-        }
-        nameCell.innerHTML += "<b>"+clubObj.displayName;
-
-        const playedCell = document.createElement("td");
-        playedCell.innerHTML = +league.crntweek;
-        const pointsCell = document.createElement("td");
-        pointsCell.innerHTML = "<b>"+club.points;
-        const goalDiffCell = document.createElement("td");
-        goalDiffCell.textContent = club.goaldif;
-        const goalsCell = document.createElement("td");
-        goalsCell.textContent = club.goals;
-        const concededCell = document.createElement("td");
-        concededCell.textContent = club.conceded;
-        const winsCell = document.createElement("td");
-        winsCell.textContent = club.wins;
-        const drawsCell = document.createElement("td");
-        drawsCell.textContent = club.draws;
-        const lossesCell = document.createElement("td");
-        lossesCell.textContent = club.losses;
-
-        const position = sortedClubs.indexOf(club)+1;
-
-        row.appendChild(positionCell);
-        row.appendChild(nameCell);
-        row.appendChild(playedCell);
-        row.appendChild(pointsCell);
-        row.appendChild(goalDiffCell);
-        row.appendChild(goalsCell);
-        row.appendChild(concededCell);
-        row.appendChild(winsCell);
-        row.appendChild(drawsCell);
-        row.appendChild(lossesCell);
-        row.childNodes.forEach(element => {
-            element.onclick=function a(){updateClubInfo(activeLeague.sortedClubs[position-1])};
-            if(position==1 && league.hasChampion){
-                element.style.color=championColor;
-            }
-            if(league.promotePositions.includes(position)){
-                element.style.backgroundColor=promoteColor;
-            }
-            if(league.promotePlayoffs.includes(position)){
-                element.style.backgroundColor=promoteplayoffColor;
-            }
-            if(league.relegatePositions.includes(position)){
-                element.style.backgroundColor=relegateColor;
-            }
-            if(league.relegatePlayoffs.includes(position)){
-                element.style.backgroundColor=relegateplayoffColor;
-            }
-            if(league.CLPositions.includes(position)){
-                element.style.backgroundColor=CLColor;
-            }
-            if(league.ELPositions.includes(position)){
-                element.style.backgroundColor=ELColor;
-            }
-            if(league.CoLPositions.includes(position)){
-                element.style.backgroundColor=CoLColor;
-            }
-        });
-        if(!league.isInKnockoutPhase)tableBody.appendChild(row);
+    sortedClubs.forEach((club, idx) => {
+        tableBody.appendChild(createLeagueTableRow(club, idx + 1, league));
     });
 }
 
@@ -1871,124 +1824,92 @@ function formatMatch(match, clubName) {
     return `${score} ${isHomeMatch ? "vs." : "at"} ${opponent}`;
 }
 
-function populateInternationalLeagues() {
+function collectInternationalQualifiers() {
     const qualifiedClubs = new Set();
     const clQualifiers = [];
     const elQualifiers = [];
     const colQualifiers = [];
 
-    // Function to get qualifying clubs from a league based on positions
-    const getQualifyingClubs = (league, positions) => {
-        return positions.map(pos => {
+    const addQualifiers = (league, positions, targetList) => {
+        if (!positions?.length) return;
+        positions.forEach(pos => {
             const clubName = league.sortedClubs[pos - 1]?.name;
-            return league.clubs.find(club => club.name === clubName);
-        }).filter(club => club); // Filter out undefined
+            const club = league.clubs.find(c => c.name === clubName);
+            if (club && !qualifiedClubs.has(club)) {
+                targetList.push(club);
+                qualifiedClubs.add(club);
+            }
+        });
     };
 
-    // Step 1: Collect all qualifiers from domestic leagues
     dLeagues.forEach(domesticLeague => {
-        if (domesticLeague.association !== "UCL" && 
-            domesticLeague.association !== "UEL" && 
-            domesticLeague.association !== "UCoL") {
-            // Champions League qualifiers
-            if (domesticLeague.CLPositions?.length > 0) {
-                const qualifiers = getQualifyingClubs(domesticLeague, domesticLeague.CLPositions);
-                qualifiers.forEach(club => {
-                    if (!qualifiedClubs.has(club)) {
-                        clQualifiers.push(club);
-                        qualifiedClubs.add(club);
-                    }
-                });
-            }
-            // Europa League qualifiers
-            if (domesticLeague.ELPositions?.length > 0) {
-                const qualifiers = getQualifyingClubs(domesticLeague, domesticLeague.ELPositions);
-                qualifiers.forEach(club => {
-                    if (!qualifiedClubs.has(club)) {
-                        elQualifiers.push(club);
-                        qualifiedClubs.add(club);
-                    }
-                });
-            }
-            // Conference League qualifiers
-            if (domesticLeague.CoLPositions?.length > 0) {
-                const qualifiers = getQualifyingClubs(domesticLeague, domesticLeague.CoLPositions);
-                qualifiers.forEach(club => {
-                    if (!qualifiedClubs.has(club)) {
-                        colQualifiers.push(club);
-                        qualifiedClubs.add(club);
-                    }
-                });
+        const isDomestic = domesticLeague.association !== "UCL" &&
+            domesticLeague.association !== "UEL" &&
+            domesticLeague.association !== "UCoL";
+        if (!isDomestic) return;
+
+        addQualifiers(domesticLeague, domesticLeague.CLPositions, clQualifiers);
+        addQualifiers(domesticLeague, domesticLeague.ELPositions, elQualifiers);
+        addQualifiers(domesticLeague, domesticLeague.CoLPositions, colQualifiers);
+    });
+
+    return { clQualifiers, elQualifiers, colQualifiers, qualifiedClubs };
+}
+
+function populateInternationalLeague(leagueName, qualifiers, fillPool, qualifiedClubs) {
+    const league = dLeagues.find(l => l.name === leagueName);
+    if (!league) {
+        console.error(`League ${leagueName} not found`);
+        return null;
+    }
+
+    league.clubs = [...qualifiers];
+    league.sortedClubs = [];
+    league.matches = [];
+    league.matchplan = [];
+
+    const targetClubCount = 36;
+    const remainingSlots = targetClubCount - league.clubs.length;
+    if (remainingSlots > 0) {
+        const shuffledPool = [...fillPool].sort(() => Math.random() - 0.5);
+        let addedCount = 0;
+
+        for (let i = 0; i < shuffledPool.length && addedCount < remainingSlots; i++) {
+            const club = shuffledPool[i];
+            if (!qualifiedClubs.has(club)) {
+                league.clubs.push(club);
+                qualifiedClubs.add(club);
+                addedCount++;
             }
         }
-    });
+
+        if (addedCount < remainingSlots) {
+            console.warn(`${leagueName} - Not enough unique clubs in pool to fill all slots (Added: ${addedCount}, Needed: ${remainingSlots})`);
+        }
+    }
+
+    league.clubs.forEach(club => club.initializeLeagueStats(league.name));
+    league.sortedClubs = league.init_sortedClubs(league.clubs);
+    league.matchplan = league.generateMatchplan();
+    return league;
+}
+
+function populateInternationalLeagues() {
+    const { clQualifiers, elQualifiers, colQualifiers, qualifiedClubs } = collectInternationalQualifiers();
 
     console.log(`CL Qualifiers from domestic leagues: ${clQualifiers.length}`);
     console.log(`EL Qualifiers from domestic leagues: ${elQualifiers.length}`);
     console.log(`CoL Qualifiers from domestic leagues: ${colQualifiers.length}`);
 
-    // Step 2: Assign qualifiers and fill each league
-    const processLeague = (leagueName, qualifiers, fillPool) => {
-        const league = dLeagues.find(l => l.name === leagueName);
-        if (!league) {
-            console.error(`League ${leagueName} not found`);
-            return;
-        }
+    const cl = populateInternationalLeague("Champions League", clQualifiers, clPool, qualifiedClubs);
+    const el = populateInternationalLeague("Europa League", elQualifiers, elPool, qualifiedClubs);
+    const col = populateInternationalLeague("Conference League", colQualifiers, colPool, qualifiedClubs);
 
-        // Clear current clubs
-        league.clubs = [];
-        league.sortedClubs = [];
-        league.matches = [];
-        league.matchplan = [];
-
-        // Add domestic qualifiers
-        league.clubs = [...qualifiers];
-        console.log(`${leagueName} - Assigned qualifiers: ${league.clubs.length}`);
-
-        // Fill remaining slots (up to 36) from the specific pool
-        const targetClubCount = 36;
-        const remainingSlots = targetClubCount - league.clubs.length;
-        if (remainingSlots > 0) {
-            // Shuffle the pool to randomize selection
-            const shuffledPool = [...fillPool].sort(() => Math.random() - 0.5);
-            let addedCount = 0;
-
-            for (let i = 0; i < shuffledPool.length && addedCount < remainingSlots; i++) {
-                const club = shuffledPool[i];
-                if (!qualifiedClubs.has(club)) { // Ensure no duplicates across competitions
-                    league.clubs.push(club);
-                    qualifiedClubs.add(club);
-                    addedCount++;
-                }
-            }
-
-            if (addedCount < remainingSlots) {
-                console.warn(`${leagueName} - Not enough unique clubs in pool to fill all slots (Added: ${addedCount}, Needed: ${remainingSlots})`);
-            }
-        }
-
-        console.log(`${leagueName} - Total clubs after filling: ${league.clubs.length}`);
-
-        // Initialize league stats and regenerate matchplan
-        league.clubs.forEach(club => club.initializeLeagueStats(league.name));
-        league.sortedClubs = league.init_sortedClubs(league.clubs);
-        league.matchplan = league.generateMatchplan();
-    };
-
-    // Process all leagues with their respective pools
-    processLeague("Champions League", clQualifiers, clPool);
-    processLeague("Europa League", elQualifiers, elPool);
-    processLeague("Conference League", colQualifiers, colPool);
-
-    // Final verification
-    const cl = dLeagues.find(l => l.name === "Champions League");
-    const el = dLeagues.find(l => l.name === "Europa League");
-    const col = dLeagues.find(l => l.name === "Conference League");
-    console.log(`Final Counts - CL: ${cl.clubs.length}, EL: ${el.clubs.length}, CoL: ${col.clubs.length}`);
+    console.log(`Final Counts - CL: ${cl?.clubs.length ?? 0}, EL: ${el?.clubs.length ?? 0}, CoL: ${col?.clubs.length ?? 0}`);
     if (debug_log_everything) {
-        console.log("CL Clubs:", cl.clubs.map(c => `${c.name} (${c.hardcodedRating})`));
-        console.log("EL Clubs:", el.clubs.map(c => `${c.name} (${c.hardcodedRating})`));
-        console.log("CoL Clubs:", col.clubs.map(c => `${c.name} (${c.hardcodedRating})`));
+        console.log("CL Clubs:", cl?.clubs.map(c => `${c.name} (${c.hardcodedRating})`));
+        console.log("EL Clubs:", el?.clubs.map(c => `${c.name} (${c.hardcodedRating})`));
+        console.log("CoL Clubs:", col?.clubs.map(c => `${c.name} (${c.hardcodedRating})`));
     }
 }
 
@@ -3011,6 +2932,134 @@ function showSeasonalDiagram(list, leagueName, clubname = "Diagram") {
     contentDiv.appendChild(gridDiv);
 }
 
+function drawDiagramGridAndAxes(ctx, canvasElement, padding, width, height, count, stepX) {
+    ctx.strokeStyle = '#e0e0e0';
+    ctx.lineWidth = 1;
+
+    for (let i = 0; i <= 5; i++) {
+        const y = padding + (height * i) / 5;
+        ctx.beginPath();
+        ctx.moveTo(padding, y);
+        ctx.lineTo(canvasElement.width - padding, y);
+        ctx.stroke();
+    }
+
+    for (let i = 0; i < count; i++) {
+        const x = padding + stepX * i;
+        ctx.beginPath();
+        ctx.moveTo(x, padding);
+        ctx.lineTo(x, canvasElement.height - padding);
+        ctx.stroke();
+    }
+
+    ctx.strokeStyle = '#333';
+    ctx.lineWidth = 2;
+
+    ctx.beginPath();
+    ctx.moveTo(padding, padding);
+    ctx.lineTo(padding, canvasElement.height - padding);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(padding, canvasElement.height - padding);
+    ctx.lineTo(canvasElement.width - padding, canvasElement.height - padding);
+    ctx.stroke();
+}
+
+function drawDiagramDividingLines(ctx, canvasElement, rawData, padding, height, stepX, minValue, valueRange) {
+    ctx.strokeStyle = '#e0a4a4ff';
+
+    if (diagram_dividing_lines === "horizontal") {
+        const maxByGroup = {};
+        const minByGroup = {};
+        rawData.forEach(([first, second]) => {
+            if (!maxByGroup[first] || second > maxByGroup[first]) maxByGroup[first] = second;
+            if (!minByGroup[first] || second < minByGroup[first]) minByGroup[first] = second;
+        });
+
+        const sortedGroups = Object.keys(maxByGroup).sort((a, b) => a - b);
+        sortedGroups.forEach((group, index) => {
+            const max = maxByGroup[group];
+            const nextGroup = sortedGroups[index + 1];
+            const prevGroup = sortedGroups[index - 1];
+            const min = nextGroup ? minByGroup[nextGroup] : null;
+            const prevMax = prevGroup ? maxByGroup[prevGroup] : null;
+            if (min === null || max === null) return;
+
+            let y = max + min / 2 + prevMax;
+            y = padding + ((y - minValue) / valueRange) * height;
+            ctx.beginPath();
+            ctx.moveTo(0, y);
+            ctx.lineTo(canvasElement.width, y);
+            ctx.stroke();
+        });
+    } else if (diagram_dividing_lines === "vertical") {
+        for (let i = 1; i < rawData.length; i++) {
+            if (rawData[i][0] !== rawData[i - 1][0]) {
+                const x = padding + stepX * i - stepX / 2;
+                ctx.beginPath();
+                ctx.moveTo(x, padding);
+                ctx.lineTo(x, canvasElement.height - padding);
+                ctx.stroke();
+            }
+        }
+    }
+
+    ctx.strokeStyle = '#0066cc';
+}
+
+function drawHistoricalLineDiagram(values, rawData, canvasElement) {
+    const ctx = canvasElement.getContext('2d');
+    ctx.clearRect(0, 0, canvasElement.width, canvasElement.height);
+    if (values.length === 0) return;
+
+    const padding = 30;
+    const width = canvasElement.width - 2 * padding;
+    const height = canvasElement.height - 2 * padding;
+    const minValue = Math.min(...values);
+    const maxValue = Math.max(...values);
+    const valueRange = maxValue - minValue || 1;
+    const stepX = width / (values.length - 1 || 1);
+
+    drawDiagramGridAndAxes(ctx, canvasElement, padding, width, height, values.length, stepX);
+    drawDiagramDividingLines(ctx, canvasElement, rawData, padding, height, stepX, minValue, valueRange);
+
+    ctx.strokeStyle = '#0066cc';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    for (let i = 0; i < values.length; i++) {
+        const x = padding + stepX * i;
+        const y = padding + ((values[i] - minValue) / valueRange) * height;
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+
+    ctx.fillStyle = '#0066cc';
+    for (let i = 0; i < values.length; i++) {
+        const x = padding + stepX * i;
+        const y = padding + ((values[i] - minValue) / valueRange) * height;
+
+        ctx.beginPath();
+        ctx.arc(x, y, 5, 0, 2 * Math.PI);
+        ctx.fill();
+
+        ctx.fillStyle = '#333';
+        ctx.font = '12px Arial';
+        ctx.textAlign = 'center';
+        ctx.fillText(rawData[i][1].toString(), x, y - 15);
+        ctx.fillStyle = '#0066cc';
+    }
+
+    ctx.fillStyle = '#333';
+    ctx.font = '14px Arial';
+    ctx.textAlign = 'center';
+    for (let i = 0; i < values.length; i++) {
+        const x = padding + stepX * i;
+        ctx.fillText(i + 1, x, canvasElement.height - padding + 20);
+    }
+}
+
 function showHistoricalDiagram(club) {
     const { contentDiv } = createWin95PopupWindow(club.displayName);
 
@@ -3021,178 +3070,9 @@ function showHistoricalDiagram(club) {
     canvas.style.margin = '0 auto';
     contentDiv.appendChild(canvas);
 
-    //line start
-    function drawLineDiagram(values, canvasElement) {
-        const ctx = canvasElement.getContext('2d');
-        
-        // Clear canvas
-        ctx.clearRect(0, 0, canvasElement.width, canvasElement.height);
-        
-        if (values.length === 0) return;
-        
-        // Set up dimensions and padding
-        const padding = 30;
-        const width = canvasElement.width - 2 * padding;
-        const height = canvasElement.height - 2 * padding;
-        
-        // Find min and max values for scaling
-        const minValue = Math.min(...values);
-        const maxValue = Math.max(...values);
-        const valueRange = maxValue - minValue || 1; // Avoid division by zero
-        
-        // Calculate positions
-        const stepX = width / (values.length - 1 || 1);
-        
-        // Draw grid lines
-        ctx.strokeStyle = '#e0e0e0';
-        ctx.lineWidth = 1;
-        
-        // Horizontal grid lines
-        for (let i = 0; i <= 5; i++) {
-            const y = padding + (height * i) / 5;
-            ctx.beginPath();
-            ctx.moveTo(padding, y);
-            ctx.lineTo(canvasElement.width - padding, y);
-            ctx.stroke();
-        }
-        
-        // Vertical grid lines
-        for (let i = 0; i < values.length; i++) {
-            const x = padding + stepX * i;
-            ctx.beginPath();
-            ctx.moveTo(x, padding);
-            ctx.lineTo(x, canvasElement.height - padding);
-            ctx.stroke();
-        }
-        
-        // Draw axes
-        ctx.strokeStyle = '#333';
-        ctx.lineWidth = 2;
-        
-        // Y-axis
-        ctx.beginPath();
-        ctx.moveTo(padding, padding);
-        ctx.lineTo(padding, canvasElement.height - padding);
-        ctx.stroke();
-        
-        // X-axis
-        ctx.beginPath();
-        ctx.moveTo(padding, canvasElement.height - padding);
-        ctx.lineTo(canvasElement.width - padding, canvasElement.height - padding);
-        ctx.stroke();
-        
-        if(diagram_dividing_lines=="horizontal"){
-            //draw division lines between league levels
-            //Get highest rawData[][1] value to every rawData[][0] value
-            const maxByGroup = {};
-            rawData.forEach(([first, second]) => {
-                if (!maxByGroup[first] || second > maxByGroup[first]) {
-                    maxByGroup[first] = second;
-                }
-            });
-            //same for lowest
-            const minByGroup = {};
-            rawData.forEach(([first, second]) => {
-                if (!minByGroup[first] || second < minByGroup[first]) {
-                    minByGroup[first] = second;
-                }
-            });
-            //draw horizontal lines between highest and lowest values
-            ctx.strokeStyle = '#e0a4a4ff';
-            const sortedGroups = Object.keys(maxByGroup).sort((a, b) => a - b); // or sort as strings if needed
-            //for loop for how many different "first" values there are
-            sortedGroups.forEach((group, index) => {
-                const max = maxByGroup[group];
-                const nextGroup = sortedGroups[index + 1];
-                const prevGroup = sortedGroups[index - 1];
-                
-                const min = nextGroup ? minByGroup[nextGroup] : null;
-                const prevMax = prevGroup ? maxByGroup[prevGroup] : null;
-                if(min === null || max === null) return;
-                //draw
-                let y = max+min/2+prevMax;
-                y = padding + ((y - minValue) / valueRange) * height;
-                //draw the line
-                ctx.beginPath();
-                ctx.moveTo(0, y);
-                ctx.lineTo(canvasElement.width, y);
-                ctx.stroke();
-            });
-            ctx.strokeStyle = '#0066cc';
-        }
-        else if(diagram_dividing_lines=="vertical"){
-            //draw dividing lines if rawData[i][0] is different from rawData[i-1][0]
-            ctx.strokeStyle = '#e0a4a4ff';
-            for (let i = 1; i < rawData.length; i++) {
-                if (rawData[i][0] !== rawData[i-1][0]) {
-                    //get x of the point
-                    let x = padding + stepX * i;
-                    //move x in between the two points
-                    x -= stepX / 2;
-                    //draw the line
-                    ctx.beginPath();
-                    ctx.moveTo(x, padding);
-                    ctx.lineTo(x, canvasElement.height - padding);
-                    ctx.stroke();
-                }
-            }
-            ctx.strokeStyle = '#0066cc';
-        }
-            
-
-        // Draw line
-        ctx.strokeStyle = '#0066cc';
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        
-        for (let i = 0; i < values.length; i++) {
-            const x = padding + stepX * i;
-            const y = padding + ((values[i] - minValue) / valueRange) * height;
-            
-            if (i === 0) {
-                ctx.moveTo(x, y);
-            } else {
-                ctx.lineTo(x, y);
-            }
-        }
-        ctx.stroke();
-        
-        // Draw points
-        ctx.fillStyle = '#0066cc';
-        for (let i = 0; i < values.length; i++) {
-            const x = padding + stepX * i;
-            const y = padding + ((values[i] - minValue) / valueRange) * height;
-            
-            ctx.beginPath();
-            ctx.arc(x, y, 5, 0, 2 * Math.PI);
-            ctx.fill();
-            
-            // Draw value labels
-            ctx.fillStyle = '#333';
-            ctx.font = '12px Arial';
-            ctx.textAlign = 'center';
-            ctx.fillText(rawData[i][1].toString(), x, y - 15);
-            ctx.fillStyle = '#0066cc';
-        }
-        
-        // Draw axis labels
-        ctx.fillStyle = '#333';
-        ctx.font = '14px Arial';
-        ctx.textAlign = 'center';
-        
-        // X-axis labels (index numbers)
-        ctx.textAlign = 'center';
-        for (let i = 0; i < values.length; i++) {
-            const x = padding + stepX * i;
-            const text = i+1;
-            ctx.fillText(text, x, canvasElement.height - padding + 20);
-        }
-    }
-    
-    // const rawData = [[3,4],[3,1],[2,1],[1,10],[1,12],[1,17],[2,3],[1,15],[1,18],[2,5],[2,13],[2,16],[3,1],[2,18],[3,3],[3,3],[3,6]];
     const rawData = club.historicalPositionsMainLeague;
     const data = transformHistoricalArray(rawData);
-    drawLineDiagram(data, canvas);
+    drawHistoricalLineDiagram(data, rawData, canvas);
 }
 
 function transformHistoricalArray(arr) {
