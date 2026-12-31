@@ -251,10 +251,10 @@ function updateDayBadges() {
 
     //newyear
     if(now.getMonth() === 0 && now.getDate() === 1){
-        const badgeElement = document.getElementById("2026");
+        const badgeElement = document.getElementById("2027");
         if (badgeElement && badgeElement.style.display !== "block") {
             badgeElement.style.display = "block";
-            saveBadge("2026","Happy new Year 2026 🗿🗿🗿", "I absolutely didn't mess up coding this.\nThis worked the entire time");
+            saveBadge("2027","Happy new Year 2027 🗿🗿🗿", "the legendary 67 year");
             triggerBadgeAnimation(badgeElement);
         }
     }

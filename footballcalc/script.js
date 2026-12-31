@@ -50,6 +50,11 @@ let firstYear = currentYear; // what year the player is starting the game in
 
 //IS SAVING ENABLED?
 let savingEnabled = false;
+const MAX_SAVE_SLOTS = 3;
+const SAVE_SLOT_PREFIX = "FBC_save_slot_";
+let activeSaveSlot = 1;
+let activeSaveName = "Save Slot 1";
+let activeSaveDescription = "";
 
 //IS LOGOS ENABLED?
 let logosEnabled = true;
@@ -2049,20 +2054,328 @@ function toggleSaving(){
     }
 }
 
-function loadSaveFile(){
-    createPopup("Load Save File","Want to load back to where you left off?",2,["Yes","No"],[function(){loadFromStorage();savingEnabled=true;closePopup();},closePopup])
+function formatSaveTimestamp(isoString) {
+    if (!isoString) return "";
+    const d = new Date(isoString);
+    if (isNaN(d.getTime())) return "";
+    return d.toLocaleString();
 }
 
-function checkForSavefile(){
-    //loop through all items in local storage
-    for (let i = 0; i < localStorage.length; i++) {
-        if (localStorage.key(i).startsWith("FBC_")) {
-            //if there is any element that starts with FBC_ the player has already a save file
-            return true;
+function openSaveSlotModal(mode) {
+    const isSaveMode = mode === "save";
+    let slots = getAllSaveSlots();
+
+    let selectedSlot = isSaveMode
+        ? (slots.find(s => !s.exists)?.slot || 1)
+        : (slots.find(s => s.exists)?.slot || 1);
+
+    const container = document.createElement("div");
+    container.style.display = "flex";
+    container.style.flexDirection = "column";
+    container.style.gap = "8px";
+    container.style.marginTop = "8px";
+    container.style.textAlign = "left";
+
+    const listWrapper = document.createElement("div");
+    listWrapper.style.display = "flex";
+    listWrapper.style.flexDirection = "column";
+    listWrapper.style.gap = "6px";
+    container.appendChild(listWrapper);
+
+    let nameInput = null;
+    let descInput = null;
+    let overwriteNote = null;
+    let nameDirty = false;
+    let descDirty = false;
+
+    const syncInputsToSelected = () => {
+        const meta = slots.find(s => s.slot === selectedSlot);
+        if (!meta) return;
+        if (isSaveMode) {
+            if (nameInput && !nameDirty) nameInput.value = meta.exists ? meta.name : `Save Slot ${meta.slot}`;
+            if (descInput && !descDirty) descInput.value = meta.exists ? meta.description : "";
+            if (overwriteNote) {
+                overwriteNote.textContent = meta.exists
+                    ? `⚠️ Slot ${meta.slot} ("${meta.name}") will be overwritten.`
+                    : `Slot ${meta.slot} is empty.`;
+                overwriteNote.style.color = meta.exists ? "#b45309" : "#2f855a";
+            }
         }
-    } 
-    //else
-    return false;
+    };
+
+    const renderSlots = () => {
+        slots = getAllSaveSlots();
+        listWrapper.innerHTML = "";
+
+        slots.forEach(meta => {
+            const card = document.createElement("div");
+            card.style.border = meta.slot === selectedSlot ? "2px solid #000080" : "1px solid #888";
+            card.style.backgroundColor = meta.slot === selectedSlot ? "#dce6f7" : "#f4f4f4";
+            card.style.padding = "8px 10px";
+            card.style.cursor = "pointer";
+            card.style.display = "flex";
+            card.style.justifyContent = "space-between";
+            card.style.alignItems = "center";
+            card.style.gap = "8px";
+
+            const infoDiv = document.createElement("div");
+            infoDiv.style.flex = "1";
+
+            const titleLine = document.createElement("div");
+            titleLine.style.fontWeight = "bold";
+            titleLine.textContent = meta.exists
+                ? `Slot ${meta.slot}: ${meta.name}`
+                : `Slot ${meta.slot}: Empty`;
+            infoDiv.appendChild(titleLine);
+
+            if (meta.exists) {
+                if (meta.description) {
+                    const descLine = document.createElement("div");
+                    descLine.style.fontSize = "12px";
+                    descLine.style.color = "#333";
+                    descLine.textContent = meta.description;
+                    infoDiv.appendChild(descLine);
+                }
+                const metaLine = document.createElement("div");
+                metaLine.style.fontSize = "11px";
+                metaLine.style.color = "#555";
+                const yr = Number(meta.year) || latestYear;
+                const timeStr = formatSaveTimestamp(meta.updatedAt);
+                metaLine.textContent = `Season ${meta.season} (20${yr}/${String(yr + 1).padStart(2, "0")})${timeStr ? " • " + timeStr : ""}`;
+                infoDiv.appendChild(metaLine);
+            }
+
+            card.appendChild(infoDiv);
+
+            if (!isSaveMode && meta.exists) {
+                const delBtn = document.createElement("button");
+                delBtn.textContent = "Delete";
+                delBtn.style.padding = "4px 8px";
+                delBtn.style.cursor = "pointer";
+                delBtn.onclick = (e) => {
+                    e.stopPropagation();
+                    deleteSaveSlot(meta.slot);
+                    const remaining = getAllSaveSlots();
+                    if (!remaining.some(s => s.exists)) {
+                        const loadBtn = document.getElementById("loadButton");
+                        if (loadBtn) loadBtn.style.display = "none";
+                        closePopup();
+                        return;
+                    }
+                    if (selectedSlot === meta.slot) {
+                        selectedSlot = remaining.find(s => s.exists)?.slot || 1;
+                    }
+                    renderSlots();
+                };
+                card.appendChild(delBtn);
+            }
+
+            card.onclick = () => {
+                if (!isSaveMode && !meta.exists) return;
+                selectedSlot = meta.slot;
+                renderSlots();
+                syncInputsToSelected();
+            };
+
+            listWrapper.appendChild(card);
+        });
+    };
+
+    if (isSaveMode) {
+        const fieldsWrapper = document.createElement("div");
+        fieldsWrapper.style.display = "flex";
+        fieldsWrapper.style.flexDirection = "column";
+        fieldsWrapper.style.gap = "6px";
+        fieldsWrapper.style.marginTop = "4px";
+
+        const nameLabel = document.createElement("label");
+        nameLabel.textContent = "Save Name:";
+        nameLabel.style.fontSize = "12px";
+        nameLabel.style.fontWeight = "bold";
+
+        nameInput = document.createElement("input");
+        nameInput.type = "text";
+        nameInput.maxLength = 40;
+        nameInput.placeholder = "e.g. Bayern Career";
+        nameInput.style.width = "100%";
+        nameInput.style.boxSizing = "border-box";
+        nameInput.style.padding = "4px 6px";
+        nameInput.addEventListener("input", () => { nameDirty = true; });
+
+        const descLabel = document.createElement("label");
+        descLabel.textContent = "Description (optional):";
+        descLabel.style.fontSize = "12px";
+        descLabel.style.fontWeight = "bold";
+
+        descInput = document.createElement("textarea");
+        descInput.rows = 2;
+        descInput.maxLength = 120;
+        descInput.placeholder = "Notes about this save...";
+        descInput.style.width = "100%";
+        descInput.style.boxSizing = "border-box";
+        descInput.style.padding = "4px 6px";
+        descInput.style.resize = "vertical";
+        descInput.addEventListener("input", () => { descDirty = true; });
+
+        overwriteNote = document.createElement("div");
+        overwriteNote.style.fontSize = "12px";
+        overwriteNote.style.fontWeight = "bold";
+
+        fieldsWrapper.appendChild(nameLabel);
+        fieldsWrapper.appendChild(nameInput);
+        fieldsWrapper.appendChild(descLabel);
+        fieldsWrapper.appendChild(descInput);
+        fieldsWrapper.appendChild(overwriteNote);
+        container.appendChild(fieldsWrapper);
+    }
+
+    renderSlots();
+    syncInputsToSelected();
+
+    if (isSaveMode) {
+        createPopup(
+            "Choose Save Slot",
+            "Select a slot and name your save:",
+            2,
+            ["Start & Save", "Cancel"],
+            [
+                () => {
+                    const saveName = nameInput.value.trim() || `Save Slot ${selectedSlot}`;
+                    const saveDesc = descInput.value.trim();
+                    closePopup();
+                    startGame();
+                    saveToStorage(selectedSlot, { name: saveName, description: saveDesc });
+                },
+                closePopup
+            ],
+            [container]
+        );
+    } else {
+        createPopup(
+            "Load Save File",
+            "Select a save slot to load:",
+            2,
+            ["Load", "Cancel"],
+            [
+                () => {
+                    const meta = getSaveSlotMeta(selectedSlot);
+                    if (!meta.exists) return;
+                    closePopup();
+                    loadFromStorage(selectedSlot);
+                    savingEnabled = true;
+                },
+                closePopup
+            ],
+            [container]
+        );
+    }
+}
+
+function loadSaveFile() {
+    if (!checkForSavefile()) return;
+    openSaveSlotModal("load");
+}
+
+function getSaveSlotKey(slot) {
+    return `${SAVE_SLOT_PREFIX}${slot}`;
+}
+
+function getSaveSlotData(slot) {
+    return readStorageJSON(getSaveSlotKey(slot), null);
+}
+
+function getSaveSlotMeta(slot) {
+    const data = getSaveSlotData(slot);
+    if (!data || !data.state) {
+        return {
+            slot,
+            exists: false,
+            name: `Save Slot ${slot}`,
+            description: "",
+            updatedAt: null,
+            season: null,
+            year: null
+        };
+    }
+    return {
+        slot,
+        exists: true,
+        name: data.name || `Save Slot ${slot}`,
+        description: data.description || "",
+        updatedAt: data.updatedAt || null,
+        season: data.season ?? data.state.currentSeason ?? 1,
+        year: data.year ?? data.state.currentYear ?? latestYear
+    };
+}
+
+function getAllSaveSlots() {
+    const slots = [];
+    for (let i = 1; i <= MAX_SAVE_SLOTS; i++) {
+        slots.push(getSaveSlotMeta(i));
+    }
+    return slots;
+}
+
+function deleteSaveSlot(slot) {
+    localStorage.removeItem(getSaveSlotKey(slot));
+}
+
+function migrateLegacySaveToSlot1() {
+    if (getSaveSlotData(1) || localStorage.getItem("FBC_dClubs") === null) return;
+
+    const legacyKeys = [
+        "FBC_dClubs", "FBC_clPool", "FBC_elPool", "FBC_colPool",
+        "FBC_realChampionsLeagueClubs", "FBC_realEuropaLeagueClubs", "FBC_realConferenceLeagueClubs",
+        "FBC_dLeagues", "FBC_dTournaments", "FBC_loadedLeagues", "FBC_loadedCups",
+        "FBC_activeLeague", "FBC_finshedLeagues", "FBC_seasonCalendar",
+        "FBC_currentSeason", "FBC_currentYear", "FBC_firstYear",
+        "FBC_isSeasonOver", "FBC_userRandomness", "FBC_show_color_in_match_list",
+        "FBC_debug_flags", "FBC_trophyWinners"
+    ];
+
+    const currentSeasonVal = parseInt(localStorage.getItem("FBC_currentSeason"), 10) || 1;
+    const currentYearVal = parseInt(localStorage.getItem("FBC_currentYear"), 10) || latestYear;
+    const payload = {
+        version: 2,
+        slot: 1,
+        name: "Legacy Save",
+        description: "Migrated from previous save",
+        updatedAt: new Date().toISOString(),
+        season: currentSeasonVal,
+        year: currentYearVal,
+        state: {
+            dClubs: readStorageJSON("FBC_dClubs", []),
+            clPool: readStorageJSON("FBC_clPool", []),
+            elPool: readStorageJSON("FBC_elPool", []),
+            colPool: readStorageJSON("FBC_colPool", []),
+            realChampionsLeagueClubs: readStorageJSON("FBC_realChampionsLeagueClubs", []),
+            realEuropaLeagueClubs: readStorageJSON("FBC_realEuropaLeagueClubs", []),
+            realConferenceLeagueClubs: readStorageJSON("FBC_realConferenceLeagueClubs", []),
+            dLeagues: readStorageJSON("FBC_dLeagues", []),
+            dTournaments: readStorageJSON("FBC_dTournaments", []),
+            loadedLeagues: readStorageJSON("FBC_loadedLeagues", []),
+            loadedCups: readStorageJSON("FBC_loadedCups", []),
+            activeLeague: localStorage.getItem("FBC_activeLeague") || "",
+            finshedLeagues: readStorageJSON("FBC_finshedLeagues", []),
+            seasonCalendar: readStorageJSON("FBC_seasonCalendar", {}),
+            currentSeason: currentSeasonVal,
+            currentYear: currentYearVal,
+            firstYear: parseInt(localStorage.getItem("FBC_firstYear"), 10) || currentYearVal,
+            isSeasonOver: localStorage.getItem("FBC_isSeasonOver") === "true",
+            userRandomness: parseFloat(localStorage.getItem("FBC_userRandomness") || "13.5"),
+            show_color_in_match_list: localStorage.getItem("FBC_show_color_in_match_list") === "true",
+            debugFlags: readStorageJSON("FBC_debug_flags", {}),
+            trophyWinners: readStorageJSON("FBC_trophyWinners", {})
+        }
+    };
+
+    localStorage.setItem(getSaveSlotKey(1), JSON.stringify(payload));
+    legacyKeys.forEach(k => localStorage.removeItem(k));
+}
+
+function checkForSavefile() {
+    migrateLegacySaveToSlot1();
+    return getAllSaveSlots().some(slot => slot.exists);
 }
 
 function serialize_club_array(array) {
@@ -2179,22 +2492,7 @@ function readStorageJSON(key, fallback) {
 }
 
 
-function saveToStorage() {
-    // Serialize complex objects
-    const serializedClubs = serialize_club_array(dClubs);
-
-    const serialized_clPool = serialize_club_array(clPool);
-
-    const serialized_elPool = serialize_club_array(elPool);
-
-    const serialized_colPool = serialize_club_array(colPool);
-
-    const serialized_realChampionsLeagueClubs = serialize_club_array(realChampionsLeagueClubs);
-
-    const serialized_realEuropaLeagueClubs = serialize_club_array(realEuropaLeagueClubs);
-
-    const serialized_realConferenceLeagueClubs = serialize_club_array(realConferenceLeagueClubs);
-
+function serializeGameState() {
     const serializedLeagues = dLeagues.map(league => ({
         name: league.name,
         clubs: league.clubs.map(c => c.name),
@@ -2211,11 +2509,11 @@ function saveToStorage() {
         hasChampion: league.hasChampion,
         terms: league.terms,
         crntweek: league.crntweek,
-        lastShownMatchIndex: activeLeague && league.name === activeLeague.name 
-        ? (league.isInKnockoutPhase 
-            ? league.lastShownMatchIndex - league.knockoutTeamsList.length / 2 
-            : league.lastShownMatchIndex - league.clubs.length / 2) 
-        : league.lastShownMatchIndex,
+        lastShownMatchIndex: activeLeague && league.name === activeLeague.name
+            ? (league.isInKnockoutPhase
+                ? league.lastShownMatchIndex - league.knockoutTeamsList.length / 2
+                : league.lastShownMatchIndex - league.clubs.length / 2)
+            : league.lastShownMatchIndex,
         knockoutTeams: league.knockoutTeams,
         knockoutTeamsList: league.knockoutTeamsList,
         isInKnockoutPhase: league.isInKnockoutPhase,
@@ -2224,7 +2522,7 @@ function saveToStorage() {
         matchdaysPlayed: league.matchdaysPlayed,
         playable: league.playable,
         matchplan: league.matchplan.map(match => [
-            match[0]?.name || null, 
+            match[0]?.name || null,
             match[1]?.name || null
         ]),
     }));
@@ -2240,58 +2538,83 @@ function saveToStorage() {
         crntweek: tournament.crntweek
     }));
 
-    // Save state
-    localStorage.setItem("FBC_dClubs", JSON.stringify(serializedClubs));
-    localStorage.setItem("FBC_clPool", JSON.stringify(serialized_clPool));
-    localStorage.setItem("FBC_elPool", JSON.stringify(serialized_elPool));
-    localStorage.setItem("FBC_colPool", JSON.stringify(serialized_colPool));
-    localStorage.setItem("FBC_realChampionsLeagueClubs", JSON.stringify(serialized_realChampionsLeagueClubs));
-    localStorage.setItem("FBC_realEuropaLeagueClubs", JSON.stringify(serialized_realEuropaLeagueClubs));
-    localStorage.setItem("FBC_realConferenceLeagueClubs", JSON.stringify(serialized_realConferenceLeagueClubs));
-    localStorage.setItem("FBC_dLeagues", JSON.stringify(serializedLeagues));
-    localStorage.setItem("FBC_dTournaments", JSON.stringify(serializedTournaments));
-    localStorage.setItem("FBC_loadedLeagues", JSON.stringify((loadedLeagues || []).map(l => l.name)));
-    localStorage.setItem("FBC_loadedCups", JSON.stringify((loadedCups || []).map(c => c.name)));
-    localStorage.setItem("FBC_activeLeague", activeLeague?.name || "");
-    localStorage.setItem("FBC_finshedLeagues", JSON.stringify((finshedLeagues || []).map(l => l.name)));
-    
-    // Calendar state
-    localStorage.setItem("FBC_seasonCalendar", JSON.stringify({
-        partakingLeagues: seasonCalendar?.partakingLeagues.map(l => l.name) || [],
-        calendar: seasonCalendar?.Calendar || [],
-        calendarIndex: seasonCalendar?.calendarIndex || 0
-    }));
-
-    //season state
-    localStorage.setItem("FBC_currentSeason", currentSeason.toString());
-    localStorage.setItem("FBC_currentYear", currentYear.toString());
-    localStorage.setItem("FBC_firstYear", firstYear.toString());
-    
-    // Settings and game state
-    localStorage.setItem("FBC_isSeasonOver", isSeasonOver);
-    localStorage.setItem("FBC_userRandomness", userRandomness);
-    localStorage.setItem("FBC_show_color_in_match_list", show_color_in_match_list);
-    localStorage.setItem("FBC_debug_flags", JSON.stringify({
-        fast_skip: debug_fast_skip,
-        console_tables: debug_console_tables,
-        log_everything: debug_log_everything
-    }));
-
-    //trophy winners
-    localStorage.setItem("FBC_trophyWinners", JSON.stringify(trophyWinners));
+    return {
+        dClubs: serialize_club_array(dClubs),
+        clPool: serialize_club_array(clPool),
+        elPool: serialize_club_array(elPool),
+        colPool: serialize_club_array(colPool),
+        realChampionsLeagueClubs: serialize_club_array(realChampionsLeagueClubs),
+        realEuropaLeagueClubs: serialize_club_array(realEuropaLeagueClubs),
+        realConferenceLeagueClubs: serialize_club_array(realConferenceLeagueClubs),
+        dLeagues: serializedLeagues,
+        dTournaments: serializedTournaments,
+        loadedLeagues: (loadedLeagues || []).map(l => l.name),
+        loadedCups: (loadedCups || []).map(c => c.name),
+        activeLeague: activeLeague?.name || "",
+        finshedLeagues: (finshedLeagues || []).map(l => l.name),
+        seasonCalendar: {
+            partakingLeagues: seasonCalendar?.partakingLeagues.map(l => l.name) || [],
+            calendar: seasonCalendar?.Calendar || [],
+            calendarIndex: seasonCalendar?.calendarIndex || 0
+        },
+        currentSeason: Number(currentSeason) || 1,
+        currentYear: Number(currentYear) || latestYear,
+        firstYear: Number(firstYear) || Number(currentYear) || latestYear,
+        isSeasonOver: Boolean(isSeasonOver),
+        userRandomness: Number(userRandomness) || 13.5,
+        show_color_in_match_list: Boolean(show_color_in_match_list),
+        debugFlags: {
+            fast_skip: debug_fast_skip,
+            console_tables: debug_console_tables,
+            log_everything: debug_log_everything
+        },
+        trophyWinners
+    };
 }
 
-function loadFromStorage() {
-    dClubs = unserialize_club_array(readStorageJSON("FBC_dClubs", []));
-    clPool = unserialize_club_array(readStorageJSON("FBC_clPool", []));
-    elPool = unserialize_club_array(readStorageJSON("FBC_elPool", []));
-    colPool = unserialize_club_array(readStorageJSON("FBC_colPool", []));
-    realChampionsLeagueClubs = unserialize_club_array(readStorageJSON("FBC_realChampionsLeagueClubs", []));
-    realEuropaLeagueClubs = unserialize_club_array(readStorageJSON("FBC_realEuropaLeagueClubs", []));
-    realConferenceLeagueClubs = unserialize_club_array(readStorageJSON("FBC_realConferenceLeagueClubs", []));
+function saveToStorage(slot = activeSaveSlot, metaOverrides = null) {
+    activeSaveSlot = slot;
+    if (metaOverrides) {
+        if (metaOverrides.name !== undefined) {
+            activeSaveName = metaOverrides.name.trim() || `Save Slot ${slot}`;
+        }
+        if (metaOverrides.description !== undefined) {
+            activeSaveDescription = metaOverrides.description.trim();
+        }
+    } else {
+        const existing = getSaveSlotMeta(slot);
+        if (existing.exists) {
+            activeSaveName = existing.name;
+            activeSaveDescription = existing.description;
+        } else if (!activeSaveName) {
+            activeSaveName = `Save Slot ${slot}`;
+        }
+    }
 
-    // Rebuild leagues
-    const leagueData = readStorageJSON("FBC_dLeagues", []);
+    const payload = {
+        version: 2,
+        slot,
+        name: activeSaveName,
+        description: activeSaveDescription,
+        updatedAt: new Date().toISOString(),
+        season: Number(currentSeason) || 1,
+        year: Number(currentYear) || latestYear,
+        state: serializeGameState()
+    };
+
+    localStorage.setItem(getSaveSlotKey(slot), JSON.stringify(payload));
+}
+
+function restoreGameState(state) {
+    dClubs = unserialize_club_array(state.dClubs);
+    clPool = unserialize_club_array(state.clPool);
+    elPool = unserialize_club_array(state.elPool);
+    colPool = unserialize_club_array(state.colPool);
+    realChampionsLeagueClubs = unserialize_club_array(state.realChampionsLeagueClubs);
+    realEuropaLeagueClubs = unserialize_club_array(state.realEuropaLeagueClubs);
+    realConferenceLeagueClubs = unserialize_club_array(state.realConferenceLeagueClubs);
+
+    const leagueData = state.dLeagues || [];
     dLeagues = leagueData.map(ld => {
         const league = new League(
             ld.name,
@@ -2330,8 +2653,7 @@ function loadFromStorage() {
         return league;
     });
 
-    // Rebuild tournaments
-    const tournamentData = readStorageJSON("FBC_dTournaments", []);
+    const tournamentData = state.dTournaments || [];
     dTournaments = tournamentData.map(td => {
         const clubs = (td.clubs || []).map(findClubObjByName).filter(Boolean);
         const cup = new Cup(td.name, clubs, td.HasThirdPlace, td.country);
@@ -2349,15 +2671,12 @@ function loadFromStorage() {
         return cup;
     });
 
-    // Reconnect league clubs
     dLeagues.forEach(league => {
         const ld = leagueData.find(item => item.name === league.name);
         league.clubs = (ld?.clubs || []).map(findClubObjByName).filter(Boolean);
     });
 
-    // Restore matches and extreme-match references on all clubs
-    const allClubs = getAllClubs();
-    allClubs.forEach(club => {
+    getAllClubs().forEach(club => {
         const matchSignatures = new Set();
         const restoredMatches = [];
 
@@ -2410,27 +2729,23 @@ function loadFromStorage() {
         club.matches = restoredMatches;
     });
 
-    // Restore loaded leagues/cups
-    loadedLeagues = readStorageJSON("FBC_loadedLeagues", [])
+    loadedLeagues = (state.loadedLeagues || [])
         .map(name => dLeagues.find(l => l.name === name))
         .filter(Boolean);
 
-    loadedCups = readStorageJSON("FBC_loadedCups", [])
+    loadedCups = (state.loadedCups || [])
         .map(name => dTournaments.find(t => t.name === name))
         .filter(Boolean);
 
-    // Restore active league
-    const activeName = localStorage.getItem("FBC_activeLeague");
+    const activeName = state.activeLeague;
     activeLeague = dLeagues.find(l => l.name === activeName) ||
                   dTournaments.find(t => t.name === activeName);
 
-    // Restore finished leagues
-    finshedLeagues = readStorageJSON("FBC_finshedLeagues", [])
+    finshedLeagues = (state.finshedLeagues || [])
         .map(name => dLeagues.find(l => l.name === name))
         .filter(Boolean);
 
-    // Restore calendar
-    const calendarData = readStorageJSON("FBC_seasonCalendar", {});
+    const calendarData = state.seasonCalendar || {};
     const partakingLeagues = (calendarData.partakingLeagues || [])
         .map(name => dLeagues.find(l => l.name === name) || dTournaments.find(t => t.name === name))
         .filter(Boolean);
@@ -2440,29 +2755,37 @@ function loadFromStorage() {
     if (calendarData.calendar) seasonCalendar.Calendar = calendarData.calendar;
     if (calendarData.calendarIndex !== undefined) seasonCalendar.calendarIndex = calendarData.calendarIndex;
 
-    // Restore season tracking as numbers
-    currentSeason = parseInt(localStorage.getItem("FBC_currentSeason"), 10) || 1;
-    currentYear = parseInt(localStorage.getItem("FBC_currentYear"), 10) || latestYear;
-    firstYear = parseInt(localStorage.getItem("FBC_firstYear"), 10) || currentYear;
-
-    // Restore season manager
+    currentSeason = parseInt(state.currentSeason, 10) || 1;
+    currentYear = parseInt(state.currentYear, 10) || latestYear;
+    firstYear = parseInt(state.firstYear, 10) || currentYear;
     seasonManager = new SeasonManager();
 
-    // Restore settings
-    isSeasonOver = localStorage.getItem("FBC_isSeasonOver") === "true";
-    userRandomness = parseFloat(localStorage.getItem("FBC_userRandomness") || "13.5");
-    show_color_in_match_list = localStorage.getItem("FBC_show_color_in_match_list") === "true";
+    isSeasonOver = Boolean(state.isSeasonOver);
+    userRandomness = parseFloat(state.userRandomness ?? 13.5);
+    show_color_in_match_list = Boolean(state.show_color_in_match_list);
 
-    // Restore debug flags
-    const debugFlags = readStorageJSON("FBC_debug_flags", {});
+    const debugFlags = state.debugFlags || {};
     debug_fast_skip = debugFlags.fast_skip || false;
     debug_console_tables = debugFlags.console_tables || false;
     debug_log_everything = debugFlags.log_everything || false;
 
-    // Restore trophy winners
-    trophyWinners = readStorageJSON("FBC_trophyWinners", {});
+    trophyWinners = state.trophyWinners || {};
+}
 
-    // Initialize UI
+function loadFromStorage(slot = activeSaveSlot) {
+    migrateLegacySaveToSlot1();
+    const payload = getSaveSlotData(slot);
+    if (!payload || !payload.state) {
+        console.warn(`No save data found in slot ${slot}.`);
+        return false;
+    }
+
+    activeSaveSlot = slot;
+    activeSaveName = payload.name || `Save Slot ${slot}`;
+    activeSaveDescription = payload.description || "";
+
+    restoreGameState(payload.state);
+
     updateDropdownOptions();
     document.getElementById('checkboxContainer').style.display = "none";
     document.getElementById('FlagGrid').style.display = "none";
@@ -2481,7 +2804,8 @@ function loadFromStorage() {
     }
 
     applyLogosFromStorage();
-    console.log("Game state loaded successfully!");
+    console.log(`Game state loaded successfully from slot ${slot} ("${activeSaveName}")!`);
+    return true;
 }
 
 /** Return all clubs across domestic and international pools. */
@@ -3319,19 +3643,10 @@ function getTopRatedClubs(n){
     return topRatedClubs.slice(0,n);
 }
 
-function startGame_saveMode(){
-    if(savingEnabled){
-        //if the user has saving enabled check if user already has something in local storage:
-        if (checkForSavefile()) {
-            //if the user already has a save file, warn him that he is overwriting his data
-            createPopup("⚠️ Warning - Autosaving activated","If you do this, your current Save File will be overwritten!",2,["I know","Cancel"],[function(){startGame();closePopup();},closePopup]);
-        }
-        else{
-            //else its no problem to save, so dont warn user
-            startGame();
-        }
-    }
-    else{
+function startGame_saveMode() {
+    if (savingEnabled) {
+        openSaveSlotModal("save");
+    } else {
         startGame();
     }
 }
