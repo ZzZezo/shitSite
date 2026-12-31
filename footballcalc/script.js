@@ -470,6 +470,13 @@ class League {
     }
 }
 
+function getCupRoundLabel(teamCount) {
+    if (teamCount === 2) return "Final";
+    if (teamCount === 4) return "Semi-Finals";
+    if (teamCount === 8) return "Quarter-Finals";
+    return `Round of ${teamCount}`;
+}
+
 class Cup{
     constructor(name,clubs = [], HasThirdPlace = false, country = "World"){
         this.name = name;
@@ -479,6 +486,7 @@ class Cup{
         this.HasThirdPlace = HasThirdPlace; //yep, this does absolutely nothing but nice to store it anyways :D
         this.country = country;
         this.matches = [];
+        this.rounds = [];
         this.totalRounds = this.calculateRounds();
         this.matchplan = [];
         this.crntweek = 0;
@@ -513,6 +521,7 @@ class Cup{
     resetCup(){//this currently does not pull new clubs (so lets say Offenburg gets promoted to Bundesliga, it would still only rarely show up, cuz the cups use the same set of clubs every year --> NEEDS TO BE FIXED)
         this.remainingClubs = [...this.clubs];
         this.matches = [];
+        this.rounds = [];
         this.totalRounds = this.calculateRounds();
         this.matchplan = [];
         this.crntweek = 0;
@@ -526,18 +535,27 @@ class Cup{
     fullSimulation() {
         while (this.remainingClubs.length > 1) {
             const winners = [];
+            const roundMatches = [];
+            const roundLabel = getCupRoundLabel(this.remainingClubs.length);
+
             for (const [home, away] of this.matchplan) {
                 const rH = home.hardcodedRating;
                 const rA = away.hardcodedRating;
                 const { homeGoals: hG, awayGoals: aG } = simulateMatchGoals(rH, rA);
 
                 let winner;
+                let penalties = false;
                 if      (hG > aG) winner = home;
                 else if (aG > hG) winner = away;
-                else              winner = Math.random() < (rH / (rH + rA)) ? home : away;
+                else {
+                    winner = Math.random() < (rH / (rH + rA)) ? home : away;
+                    penalties = true;
+                }
 
                 winners.push(winner);
+                roundMatches.push({ home, away, homeGoals: hG, awayGoals: aG, winner, penalties });
             }
+            this.rounds.push({ label: roundLabel, matches: roundMatches });
             this.remainingClubs = winners;
             if (this.remainingClubs.length > 1) this.drawNewRound();
         }
@@ -554,17 +572,15 @@ class Cup{
         const teamInputs = document.querySelectorAll('.teamInput');
         const goalInputs = document.querySelectorAll('.goalInput');
 
-        let clubsToKickOut = [];
+        const clubsToKickOut = [];
+        const roundMatches = [];
+        const roundLabel = getCupRoundLabel(this.remainingClubs.length);
 
         for (let i = 0; i < teamInputs.length; i += 2) {
-            const tmpcup = this;
-            //get club NAMES
             const name_homeClub = teamInputs[i].value;
             const name_awayClub = teamInputs[i + 1].value;
-            //get club obj from club name
             const homeClub = findClubObjByDisplayName(name_homeClub);
             const awayClub = findClubObjByDisplayName(name_awayClub);
-            //get goals
             const homeGoals = parseInt(goalInputs[i].value);
             const awayGoals = parseInt(goalInputs[i + 1].value);
 
@@ -574,21 +590,23 @@ class Cup{
             if(homeGoals<0 || awayGoals<0){
                 throw new Error("Goals cannot be negative.");
             }
-    
             if(isNaN(homeGoals) || isNaN(awayGoals)){
                 throw new Error("Goals cannot be empty.");//also throws when goals entered ar not an int
             }
+
+            let winner;
+            let penalties = false;
             if(homeGoals>awayGoals){
-                //kick out away Team
+                winner = homeClub;
                 clubsToKickOut.push(awayClub);
             }
             else if(homeGoals<awayGoals){
-                //kick out home team
+                winner = awayClub;
                 clubsToKickOut.push(homeClub);
             }
-            else if (homeGoals === awayGoals) {
-                //Handle penalty shootout asynchronously
-                const winner = await new Promise((resolve) => {
+            else {
+                penalties = true;
+                winner = await new Promise((resolve) => {
                     createPopup(
                         this.name,
                         "Who wins in Penalty Shootout?",
@@ -603,7 +621,11 @@ class Cup{
                 clubsToKickOut.push(winner === homeClub ? awayClub : homeClub);
                 closePopup();
             }
+
+            roundMatches.push({ home: homeClub, away: awayClub, homeGoals, awayGoals, winner, penalties });
         }
+
+        this.rounds.push({ label: roundLabel, matches: roundMatches });
 
         clubsToKickOut.forEach(clubb => {
             this.remainingClubs = this.remainingClubs.filter(club => club !== clubb);
@@ -1477,6 +1499,9 @@ function createLeagueTableRow(club, position, league) {
 }
 
 function updateTabel(sortedClubs, league) {
+    const cupTable = document.getElementById("CupTable");
+    if (cupTable) cupTable.style.display = "none";
+
     const tableBody = document.getElementById("LeagueTable");
     tableBody.style.display = "block";
     tableBody.innerHTML = "";
@@ -2012,9 +2037,202 @@ function simulateUnloadedCups() {
     notLoadedCups.forEach(cup => cup.fullSimulation());
 }
 
+function createCupTeamRow(club, score, isWinner, isLoser, penalties) {
+    const row = document.createElement("div");
+    row.className = "cup-team-row";
+    if (isWinner) row.classList.add("cup-team-winner");
+    else if (isLoser) row.classList.add("cup-team-loser");
+
+    if (club) {
+        row.onclick = () => updateClubInfo(club);
+        row.title = club.displayName;
+    }
+
+    const left = document.createElement("div");
+    left.className = "cup-team-left";
+
+    if (club && club.logoURL && club.logoURL !== "EMPTY") {
+        const logo = document.createElement("img");
+        logo.src = club.logoURL;
+        logo.alt = `${club.name} logo`;
+        logo.className = "cup-logo";
+        left.appendChild(logo);
+    }
+
+    const nameSpan = document.createElement("span");
+    nameSpan.className = "cup-team-name";
+    nameSpan.textContent = club ? club.displayName : "TBD";
+    left.appendChild(nameSpan);
+
+    const scoreSpan = document.createElement("span");
+    scoreSpan.className = "cup-team-score";
+    if (score !== null && score !== undefined) {
+        scoreSpan.textContent = (penalties && isWinner) ? `${score} (P)` : String(score);
+    } else {
+        scoreSpan.textContent = "-";
+    }
+
+    row.appendChild(left);
+    row.appendChild(scoreSpan);
+    return row;
+}
+
+function createCupMatchCard(match, connectorHeight = 0) {
+    const card = document.createElement("div");
+    card.className = "cup-match-card";
+
+    if (connectorHeight > 0) {
+        const bracket = document.createElement("div");
+        bracket.className = "cup-bracket-in";
+        bracket.style.height = `${connectorHeight}px`;
+        card.appendChild(bracket);
+    }
+
+    const homeWon = Boolean(match.winner && match.winner === match.home);
+    const awayWon = Boolean(match.winner && match.winner === match.away);
+    const hasResult = Boolean(match.winner);
+
+    card.appendChild(createCupTeamRow(match.home, match.homeGoals, homeWon, hasResult && !homeWon, match.penalties));
+    card.appendChild(createCupTeamRow(match.away, match.awayGoals, awayWon, hasResult && !awayWon, match.penalties));
+    return card;
+}
+
+function alignCupRoundColumns(columns) {
+    // Walk backwards from the latest round so feeder matches in earlier rounds
+    // sit adjacent to each other and line up with their next-round pairing.
+    for (let r = columns.length - 2; r >= 0; r--) {
+        const nextMatches = columns[r + 1].matches;
+        const clubOrder = new Map();
+        nextMatches.forEach((m, idx) => {
+            if (m.home) clubOrder.set(m.home.name, idx * 2);
+            if (m.away) clubOrder.set(m.away.name, idx * 2 + 1);
+        });
+
+        columns[r].matches = [...columns[r].matches].sort((a, b) => {
+            const getPos = (m) => {
+                const candidates = [m.winner?.name, m.home?.name, m.away?.name].filter(Boolean);
+                let best = Infinity;
+                for (const name of candidates) {
+                    if (clubOrder.has(name)) {
+                        best = Math.min(best, clubOrder.get(name));
+                    }
+                }
+                return best;
+            };
+            return getPos(a) - getPos(b);
+        });
+    }
+}
+
+function renderCupTree(cup) {
+    const cupTable = document.getElementById("CupTable");
+    if (!cupTable) return;
+
+    cupTable.innerHTML = "";
+    cupTable.style.display = "flex";
+
+    const columns = [];
+
+    (cup.rounds || []).forEach(round => {
+        columns.push({
+            label: round.label,
+            isActive: false,
+            matches: [...round.matches]
+        });
+    });
+
+    if (cup.remainingClubs.length > 1 && cup.matchplan.length > 0) {
+        columns.push({
+            label: getCupRoundLabel(cup.remainingClubs.length),
+            isActive: true,
+            matches: cup.matchplan.map(([home, away]) => ({
+                home,
+                away,
+                homeGoals: null,
+                awayGoals: null,
+                winner: null,
+                penalties: false
+            }))
+        });
+    }
+
+    alignCupRoundColumns(columns);
+
+    const CARD_HEIGHT = 54;
+    const BASE_GAP = 10;
+    const PITCH = CARD_HEIGHT + BASE_GAP;
+
+    columns.forEach((col, depth) => {
+        const colDiv = document.createElement("div");
+        colDiv.className = "cup-round-col";
+        if (col.isActive) colDiv.classList.add("cup-round-active");
+
+        const header = document.createElement("div");
+        header.className = "cup-round-header";
+        header.textContent = col.isActive ? `${col.label} (Current)` : col.label;
+        colDiv.appendChild(header);
+
+        const factor = Math.pow(2, depth);
+        const matchesDiv = document.createElement("div");
+        matchesDiv.className = "cup-round-matches";
+        matchesDiv.style.paddingTop = `${((factor - 1) / 2) * PITCH}px`;
+        matchesDiv.style.gap = `${factor * PITCH - CARD_HEIGHT}px`;
+
+        const connectorHeight = depth > 0 ? Math.pow(2, depth - 1) * PITCH : 0;
+        col.matches.forEach(m => matchesDiv.appendChild(createCupMatchCard(m, connectorHeight)));
+        colDiv.appendChild(matchesDiv);
+
+        cupTable.appendChild(colDiv);
+    });
+
+    if (cup.remainingClubs.length === 1) {
+        const champ = cup.remainingClubs[0];
+        const champCol = document.createElement("div");
+        champCol.className = "cup-round-col";
+
+        const header = document.createElement("div");
+        header.className = "cup-round-header";
+        header.textContent = "Champion";
+        champCol.appendChild(header);
+
+        const finalFactor = Math.pow(2, Math.max(0, columns.length - 1));
+        const champWrap = document.createElement("div");
+        champWrap.className = "cup-round-matches";
+        champWrap.style.paddingTop = `${Math.max(0, ((finalFactor - 1) / 2) * PITCH - 18)}px`;
+
+        const champCard = document.createElement("div");
+        champCard.className = "cup-champion-card";
+        champCard.onclick = () => updateClubInfo(champ);
+
+        if (columns.length > 0) {
+            const champLine = document.createElement("div");
+            champLine.className = "cup-champion-connector";
+            champCard.appendChild(champLine);
+        }
+
+        if (champ.logoURL && champ.logoURL !== "EMPTY") {
+            const logo = document.createElement("img");
+            logo.src = champ.logoURL;
+            logo.alt = `${champ.name} logo`;
+            logo.className = "cup-champion-logo";
+            champCard.appendChild(logo);
+        }
+
+        const nameEl = document.createElement("div");
+        nameEl.className = "cup-champion-name";
+        nameEl.textContent = `🏆 ${champ.displayName}`;
+        champCard.appendChild(nameEl);
+
+        champWrap.appendChild(champCard);
+        champCol.appendChild(champWrap);
+        cupTable.appendChild(champCol);
+    }
+}
+
 function switchToCup(cup){
     document.getElementById("LeagueTable").style.display = "none";
     console.log("its time for "+cup.name);
+    renderCupTree(cup);
     showCupMatches(cup);
 }
 
@@ -2535,7 +2753,18 @@ function serializeGameState() {
         country: tournament.country,
         totalRounds: tournament.totalRounds,
         matchplan: tournament.matchplan.map(m => [m[0]?.name, m[1]?.name]),
-        crntweek: tournament.crntweek
+        crntweek: tournament.crntweek,
+        rounds: (tournament.rounds || []).map(r => ({
+            label: r.label,
+            matches: r.matches.map(m => ({
+                home: m.home?.name || null,
+                away: m.away?.name || null,
+                homeGoals: m.homeGoals,
+                awayGoals: m.awayGoals,
+                winner: m.winner?.name || null,
+                penalties: Boolean(m.penalties)
+            }))
+        }))
     }));
 
     return {
@@ -2665,7 +2894,18 @@ function restoreGameState(state) {
                 findClubObjByName(m[0]),
                 findClubObjByName(m[1])
             ]),
-            crntweek: td.crntweek
+            crntweek: td.crntweek,
+            rounds: (td.rounds || []).map(r => ({
+                label: r.label,
+                matches: (r.matches || []).map(m => ({
+                    home: findClubObjByName(m.home),
+                    away: findClubObjByName(m.away),
+                    homeGoals: m.homeGoals,
+                    awayGoals: m.awayGoals,
+                    winner: findClubObjByName(m.winner),
+                    penalties: Boolean(m.penalties)
+                })).filter(m => m.home && m.away)
+            }))
         });
 
         return cup;
