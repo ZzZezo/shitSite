@@ -1887,9 +1887,15 @@ function collectInternationalQualifiers() {
 
     const addQualifiers = (league, positions, targetList) => {
         if (!positions?.length) return;
+        const isUnplayed = league.crntweek === 0 && (league.matches?.length || 0) === 0;
+        const rankedClubs = isUnplayed
+            ? [...league.clubs].sort((a, b) => b.hardcodedRating - a.hardcodedRating)
+            : null;
+
         positions.forEach(pos => {
-            const clubName = league.sortedClubs[pos - 1]?.name;
-            const club = league.clubs.find(c => c.name === clubName);
+            const club = isUnplayed
+                ? rankedClubs[pos - 1]
+                : league.clubs.find(c => c.name === league.sortedClubs[pos - 1]?.name);
             if (club && !qualifiedClubs.has(club)) {
                 targetList.push(club);
                 qualifiedClubs.add(club);
@@ -2605,7 +2611,6 @@ function migrateLegacySaveToSlot1() {
 
     const legacyKeys = [
         "FBC_dClubs", "FBC_clPool", "FBC_elPool", "FBC_colPool",
-        "FBC_realChampionsLeagueClubs", "FBC_realEuropaLeagueClubs", "FBC_realConferenceLeagueClubs",
         "FBC_dLeagues", "FBC_dTournaments", "FBC_loadedLeagues", "FBC_loadedCups",
         "FBC_activeLeague", "FBC_finshedLeagues", "FBC_seasonCalendar",
         "FBC_currentSeason", "FBC_currentYear", "FBC_firstYear",
@@ -2628,9 +2633,6 @@ function migrateLegacySaveToSlot1() {
             clPool: readStorageJSON("FBC_clPool", []),
             elPool: readStorageJSON("FBC_elPool", []),
             colPool: readStorageJSON("FBC_colPool", []),
-            realChampionsLeagueClubs: readStorageJSON("FBC_realChampionsLeagueClubs", []),
-            realEuropaLeagueClubs: readStorageJSON("FBC_realEuropaLeagueClubs", []),
-            realConferenceLeagueClubs: readStorageJSON("FBC_realConferenceLeagueClubs", []),
             dLeagues: readStorageJSON("FBC_dLeagues", []),
             dTournaments: readStorageJSON("FBC_dTournaments", []),
             loadedLeagues: readStorageJSON("FBC_loadedLeagues", []),
@@ -2845,9 +2847,6 @@ function serializeGameState() {
         clPool: serialize_club_array(clPool),
         elPool: serialize_club_array(elPool),
         colPool: serialize_club_array(colPool),
-        realChampionsLeagueClubs: serialize_club_array(realChampionsLeagueClubs),
-        realEuropaLeagueClubs: serialize_club_array(realEuropaLeagueClubs),
-        realConferenceLeagueClubs: serialize_club_array(realConferenceLeagueClubs),
         dLeagues: serializedLeagues,
         dTournaments: serializedTournaments,
         loadedLeagues: (loadedLeagues || []).map(l => l.name),
@@ -2912,9 +2911,6 @@ function restoreGameState(state) {
     clPool = unserialize_club_array(state.clPool);
     elPool = unserialize_club_array(state.elPool);
     colPool = unserialize_club_array(state.colPool);
-    realChampionsLeagueClubs = unserialize_club_array(state.realChampionsLeagueClubs);
-    realEuropaLeagueClubs = unserialize_club_array(state.realEuropaLeagueClubs);
-    realConferenceLeagueClubs = unserialize_club_array(state.realConferenceLeagueClubs);
 
     const leagueData = state.dLeagues || [];
     dLeagues = leagueData.map(ld => {
@@ -3138,10 +3134,7 @@ function getAllClubs() {
         ...dClubs,
         ...clPool,
         ...elPool,
-        ...colPool,
-        ...realChampionsLeagueClubs,
-        ...realEuropaLeagueClubs,
-        ...realConferenceLeagueClubs
+        ...colPool
     ];
 }
 
@@ -3251,7 +3244,7 @@ function createInfoBox(country) {
 function openEditMode() {
     //collect all clubs from dClubs and all pools
     const allClubs = [...dClubs];
-    [clPool, elPool, colPool, realChampionsLeagueClubs, realEuropaLeagueClubs, realConferenceLeagueClubs].forEach(pool => {
+    [clPool, elPool, colPool].forEach(pool => {
         pool.forEach(club => {
             if (!allClubs.find(c => c.name === club.name)) {
                 allClubs.push(club);
@@ -3856,8 +3849,7 @@ function parseLogopack(text) {
 
 function applyLogos(logoMap) {
     if (!logosEnabled) return;
-    const allClubs = [...dClubs, ...clPool, ...elPool, ...colPool,
-                      ...realChampionsLeagueClubs, ...realEuropaLeagueClubs, ...realConferenceLeagueClubs];
+    const allClubs = [...dClubs, ...clPool, ...elPool, ...colPool];
     for (const [name, url] of Object.entries(logoMap)) {
         const club = allClubs.find(c => c.name === name);
         if (club) club.logoURL = url;
@@ -3978,6 +3970,7 @@ function startGame_saveMode() {
 function startGame() {
     //updating the leagues depending on what year it is currently.
     onStartYearUpdated(currentYear);
+    populateInternationalLeagues();
 
     if (loadedLeagues.length < 1 && loadedCups.length < 1) return;
 
@@ -4042,34 +4035,7 @@ window.onload = function exampleFunction() {
     loadedLeagues = [];
     loadedCups = [];
     applyLogosFromStorage();
-
-    // Set up the real participants for the first season
-    const clLeague = dLeagues.find(l => l.name === "Champions League");
-    const elLeague = dLeagues.find(l => l.name === "Europa League");
-    const colLeague = dLeagues.find(l => l.name === "Conference League");
-
-    // Assign real clubs and initialize
-    clLeague.clubs = [...realChampionsLeagueClubs];
-    clLeague.clubs.forEach(club => club.initializeLeagueStats(clLeague.name));
-    clLeague.sortedClubs = clLeague.init_sortedClubs(clLeague.clubs);
-    clLeague.matchplan = clLeague.generateMatchplan();
-
-    elLeague.clubs = [...realEuropaLeagueClubs];
-    elLeague.clubs.forEach(club => club.initializeLeagueStats(elLeague.name));
-    elLeague.sortedClubs = elLeague.init_sortedClubs(elLeague.clubs);
-    elLeague.matchplan = elLeague.generateMatchplan();
-
-    colLeague.clubs = [...realConferenceLeagueClubs];
-    colLeague.clubs.forEach(club => club.initializeLeagueStats(colLeague.name));
-    colLeague.sortedClubs = colLeague.init_sortedClubs(colLeague.clubs);
-    colLeague.matchplan = colLeague.generateMatchplan();
-
-    // Log initial setup for verification
-    if(debug_log_everything){
-        console.log("CL Initial Clubs:", clLeague.clubs.map(c => `${c.name} (${c.hardcodedRating})`));
-        console.log("EL Initial Clubs:", elLeague.clubs.map(c => `${c.name} (${c.hardcodedRating})`));
-        console.log("CoL Initial Clubs:", colLeague.clubs.map(c => `${c.name} (${c.hardcodedRating})`));
-    }
+    populateInternationalLeagues();
 
     const startButton = document.createElement('button');
     startButton.id="startbutton";
