@@ -627,9 +627,8 @@ label{
   margin: 20px;
   padding: 12px;
   max-width: 72vw;
-  max-height: 78vh;
   overflow-x: auto;
-  overflow-y: auto;
+  overflow-y: visible;
   background-color: #C0C0C0;
   border: 2px solid #808080;
   border-top-color: #FFF;

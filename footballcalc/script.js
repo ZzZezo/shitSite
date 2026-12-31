@@ -287,6 +287,7 @@ class League {
         this.knockoutTeams = knockoutTeams;
         this.knockoutTeamsList = [];
         this.isInKnockoutPhase = false;
+        this.knockoutRounds = [];
 
         this.matchLimit = matchLimit; //the max amnt of games each club gonna play, no matter, if they didnt play every other team (will go over this limit if terms is not 1)
         if(this.matchLimit <=0) this.matchLimit = 999999; //so if 0 is input that means there is no limit at all
@@ -1056,6 +1057,7 @@ class SeasonManager {
     resetLeagueStats() {
         dLeagues.forEach(league => {
             league.isInKnockoutPhase=false;
+            league.knockoutRounds = [];
 
             league.matches = [];
             league.crntweek = 0;
@@ -1150,12 +1152,13 @@ function sortLeagueClubs(league) {
     });
 }
 
-function advanceKnockoutPhase(league, sortedClubs, todaysWinnerNames) {
+function advanceKnockoutPhase(league, sortedClubs, todaysWinnerNames, todaysMatches = []) {
     if (league.knockoutTeams <= 0) return;
 
     if (league.matchLimit === league.crntweek + 1 && !league.isInKnockoutPhase) {
         console.log(league.name + " knockout phase started");
         league.isInKnockoutPhase = true;
+        league.knockoutRounds = [];
 
         const topTeams = sortedClubs.slice(0, league.knockoutTeams);
         league.knockoutTeamsList = topTeams.map(team => team.name);
@@ -1168,6 +1171,24 @@ function advanceKnockoutPhase(league, sortedClubs, todaysWinnerNames) {
     }
 
     if (!league.isInKnockoutPhase) return;
+
+    if (todaysMatches.length > 0) {
+        const roundLabel = getCupRoundLabel(todaysMatches.length * 2);
+        const roundMatches = todaysMatches.map((m, idx) => {
+            const winnerName = todaysWinnerNames[idx];
+            const winner = winnerName ? findClubObjByName(winnerName) : null;
+            return {
+                home: m.homeClub,
+                away: m.awayClub,
+                homeGoals: m.homeGoals,
+                awayGoals: m.awayGoals,
+                winner,
+                penalties: m.homeGoals === m.awayGoals
+            };
+        });
+        league.knockoutRounds = league.knockoutRounds || [];
+        league.knockoutRounds.push({ label: roundLabel, matches: roundMatches });
+    }
 
     console.log("okay so we just played a knockout round for " + league.name);
     const advancingTeams = todaysWinnerNames;
@@ -1208,7 +1229,7 @@ async function calculateInput() {
     todaysMatches.forEach(match => match.handleMatch());
 
     const sortedClubs = sortLeagueClubs(league);
-    advanceKnockoutPhase(league, sortedClubs, todaysWinnerNames);
+    advanceKnockoutPhase(league, sortedClubs, todaysWinnerNames, todaysMatches);
 
     if (debug_console_tables || debug_log_everything) console.table(sortedClubs);
     updateTabel(sortedClubs, league);
@@ -1499,13 +1520,17 @@ function createLeagueTableRow(club, position, league) {
 }
 
 function updateTabel(sortedClubs, league) {
+    const tableBody = document.getElementById("LeagueTable");
+    tableBody.innerHTML = "";
+    if (league.isInKnockoutPhase) {
+        tableBody.style.display = "none";
+        renderLeagueKnockoutTree(league);
+        return;
+    }
+
     const cupTable = document.getElementById("CupTable");
     if (cupTable) cupTable.style.display = "none";
-
-    const tableBody = document.getElementById("LeagueTable");
     tableBody.style.display = "block";
-    tableBody.innerHTML = "";
-    if (league.isInKnockoutPhase) return;
 
     const theadrow = document.createElement("tr");
     ["Pos.", "Name", "M", "Pts.", "+/-", "Goals", "Rcvd.", "W", "D", "L"].forEach(label => {
@@ -2124,35 +2149,24 @@ function alignCupRoundColumns(columns) {
     }
 }
 
-function renderCupTree(cup) {
+function renderBracketTree({ rounds = [], activeMatches = [], activeLabel = "", champion = null }) {
     const cupTable = document.getElementById("CupTable");
     if (!cupTable) return;
 
     cupTable.innerHTML = "";
     cupTable.style.display = "flex";
 
-    const columns = [];
+    const columns = rounds.map(round => ({
+        label: round.label,
+        isActive: false,
+        matches: [...round.matches]
+    }));
 
-    (cup.rounds || []).forEach(round => {
+    if (!champion && activeMatches.length > 0) {
         columns.push({
-            label: round.label,
-            isActive: false,
-            matches: [...round.matches]
-        });
-    });
-
-    if (cup.remainingClubs.length > 1 && cup.matchplan.length > 0) {
-        columns.push({
-            label: getCupRoundLabel(cup.remainingClubs.length),
+            label: activeLabel,
             isActive: true,
-            matches: cup.matchplan.map(([home, away]) => ({
-                home,
-                away,
-                homeGoals: null,
-                awayGoals: null,
-                winner: null,
-                penalties: false
-            }))
+            matches: activeMatches
         });
     }
 
@@ -2185,8 +2199,7 @@ function renderCupTree(cup) {
         cupTable.appendChild(colDiv);
     });
 
-    if (cup.remainingClubs.length === 1) {
-        const champ = cup.remainingClubs[0];
+    if (champion) {
         const champCol = document.createElement("div");
         champCol.className = "cup-round-col";
 
@@ -2202,7 +2215,7 @@ function renderCupTree(cup) {
 
         const champCard = document.createElement("div");
         champCard.className = "cup-champion-card";
-        champCard.onclick = () => updateClubInfo(champ);
+        champCard.onclick = () => updateClubInfo(champion);
 
         if (columns.length > 0) {
             const champLine = document.createElement("div");
@@ -2210,23 +2223,72 @@ function renderCupTree(cup) {
             champCard.appendChild(champLine);
         }
 
-        if (champ.logoURL && champ.logoURL !== "EMPTY") {
+        if (champion.logoURL && champion.logoURL !== "EMPTY") {
             const logo = document.createElement("img");
-            logo.src = champ.logoURL;
-            logo.alt = `${champ.name} logo`;
+            logo.src = champion.logoURL;
+            logo.alt = `${champion.name} logo`;
             logo.className = "cup-champion-logo";
             champCard.appendChild(logo);
         }
 
         const nameEl = document.createElement("div");
         nameEl.className = "cup-champion-name";
-        nameEl.textContent = `🏆 ${champ.displayName}`;
+        nameEl.textContent = `🏆 ${champion.displayName}`;
         champCard.appendChild(nameEl);
 
         champWrap.appendChild(champCard);
         champCol.appendChild(champWrap);
         cupTable.appendChild(champCol);
     }
+}
+
+function renderCupTree(cup) {
+    const activeMatches = (cup.remainingClubs.length > 1 && cup.matchplan.length > 0)
+        ? cup.matchplan.map(([home, away]) => ({
+            home,
+            away,
+            homeGoals: null,
+            awayGoals: null,
+            winner: null,
+            penalties: false
+        }))
+        : [];
+
+    renderBracketTree({
+        rounds: cup.rounds || [],
+        activeMatches,
+        activeLabel: getCupRoundLabel(cup.remainingClubs.length),
+        champion: cup.remainingClubs.length === 1 ? cup.remainingClubs[0] : null
+    });
+}
+
+function renderLeagueKnockoutTree(league) {
+    const teamCount = league.knockoutTeamsList?.length || 0;
+    const champion = (teamCount === 1 && (league.knockoutRounds?.length || 0) > 0)
+        ? findClubObjByName(league.knockoutTeamsList[0])
+        : null;
+
+    let activeMatches = [];
+    if (!champion && teamCount > 1) {
+        const pairCount = teamCount / 2;
+        const populated = (league.matchplan || []).filter(m => m && m[0] && m[1]);
+        const currentPairs = populated.slice(-pairCount);
+        activeMatches = currentPairs.map(([h, a]) => ({
+            home: findClubObjByName(h.name || h),
+            away: findClubObjByName(a.name || a),
+            homeGoals: null,
+            awayGoals: null,
+            winner: null,
+            penalties: false
+        }));
+    }
+
+    renderBracketTree({
+        rounds: league.knockoutRounds || [],
+        activeMatches,
+        activeLabel: getCupRoundLabel(teamCount),
+        champion
+    });
 }
 
 function switchToCup(cup){
@@ -2735,6 +2797,17 @@ function serializeGameState() {
         knockoutTeams: league.knockoutTeams,
         knockoutTeamsList: league.knockoutTeamsList,
         isInKnockoutPhase: league.isInKnockoutPhase,
+        knockoutRounds: (league.knockoutRounds || []).map(r => ({
+            label: r.label,
+            matches: r.matches.map(m => ({
+                home: m.home?.name || null,
+                away: m.away?.name || null,
+                homeGoals: m.homeGoals,
+                awayGoals: m.awayGoals,
+                winner: m.winner?.name || null,
+                penalties: Boolean(m.penalties)
+            }))
+        })),
         matchLimit: league.matchLimit,
         matchdaysThisSeason: league.matchdaysThisSeason,
         matchdaysPlayed: league.matchdaysPlayed,
@@ -2870,6 +2943,17 @@ function restoreGameState(state) {
             lastShownMatchIndex: ld.lastShownMatchIndex,
             knockoutTeamsList: ld.knockoutTeamsList,
             isInKnockoutPhase: ld.isInKnockoutPhase,
+            knockoutRounds: (ld.knockoutRounds || []).map(r => ({
+                label: r.label,
+                matches: (r.matches || []).map(m => ({
+                    home: findClubObjByName(m.home),
+                    away: findClubObjByName(m.away),
+                    homeGoals: m.homeGoals,
+                    awayGoals: m.awayGoals,
+                    winner: findClubObjByName(m.winner),
+                    penalties: Boolean(m.penalties)
+                })).filter(m => m.home && m.away)
+            })),
             matchdaysPlayed: ld.matchdaysPlayed,
             matchdaysThisSeason: ld.matchdaysThisSeason
         });
