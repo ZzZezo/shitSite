@@ -519,7 +519,11 @@ class Cup{
         else throw new Error(`Cup ${this.name} has an invalid number of remaining participants.`);
     }
 
-    resetCup(){//this currently does not pull new clubs (so lets say Offenburg gets promoted to Bundesliga, it would still only rarely show up, cuz the cups use the same set of clubs every year --> NEEDS TO BE FIXED)
+    resetCup(){//rebuild the field from the current league compositions so promotions/relegations are reflected
+        const freshClubs = (typeof buildCupParticipants === "function") ? buildCupParticipants(this.name) : null;
+        if (freshClubs && freshClubs.length > 1) {
+            this.clubs = freshClubs;
+        }
         this.remainingClubs = [...this.clubs];
         this.matches = [];
         this.rounds = [];
@@ -3971,6 +3975,10 @@ function startGame() {
     //updating the leagues depending on what year it is currently.
     onStartYearUpdated(currentYear);
     populateInternationalLeagues();
+
+    // Cups are built from the starting league compositions, so rebuild them
+    // after the start year has adjusted promotions/relegations.
+    dTournaments.forEach(cup => cup.resetCup());
 
     if (loadedLeagues.length < 1 && loadedCups.length < 1) return;
 

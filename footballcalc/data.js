@@ -491,24 +491,96 @@ dLeagues=[
     new League("Conference League",Array.from({ length: 36 }, (_, i) => dClubs[i+36]),8,[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16],[],[],[],[],[],[],"UCoL",1,false,1,true,16)
 ]
 
+// Cup participant rules. Leagues are listed in priority order: whole leagues are
+// taken while they fit, and any remaining slots are filled by a random draw from
+// the lower leagues. Resolved dynamically so cups always use the CURRENT league
+// memberships (promotions/relegations update the next cup edition).
+const cupConfigs = {
+    // DFB Pokal (Germany): 1., 2., 3. Bundesliga + 8 random Regionalliga clubs = 64
+    "DFB Pokal": { leagues: ["1.Bundesliga", "2.Bundesliga", "3.Bundesliga", "Regionalligen"], size: 64 },
+    // Hrvatski Nogometni Kup (Croatia): 1.HNL + 6 random lower-division clubs = 16
+    "Hrvatski Nogometni Kup": { leagues: ["1.HNL", "2.HNL", "3.HNL"], size: 16 },
+    // Copa del Rey (Spain): Primera División + 12 random Segunda División clubs = 32
+    "Copa del Rey": { leagues: ["Primera Division", "Segunda Division"], size: 32 },
+    // FA Cup (England): Premier League + Championship + 20 random League One clubs = 64
+    "FA Cup": { leagues: ["Premier League", "Championship", "League One"], size: 64 },
+    // Coppa Italia (Italy): Serie A + 12 random Serie B clubs = 32
+    "Coppa Italia": { leagues: ["Serie A", "Serie B"], size: 32 },
+    // Coupe de France (France): Ligue 1 + 14 random Ligue 2/3 clubs = 32
+    "Coupe de France": { leagues: ["Ligue 1", "Ligue 2", "Ligue 3"], size: 32 },
+};
+
+function buildCupParticipants(cupName) {
+    const config = cupConfigs[cupName];
+    if (!config) return null;
+
+    const selected = [];
+    const selectedNames = new Set();
+    const addClub = (club) => {
+        if (!club || selectedNames.has(club.name)) return false;
+        selected.push(club);
+        selectedNames.add(club.name);
+        return true;
+    };
+
+    let leagueIndex = 0;
+    // Include whole leagues (in priority order) as long as they fit.
+    for (; leagueIndex < config.leagues.length; leagueIndex++) {
+        const league = dLeagues.find(l => l.name === config.leagues[leagueIndex]);
+        if (!league) continue;
+        const available = league.clubs.filter(club => !selectedNames.has(club.name));
+        if (selected.length + available.length <= config.size) {
+            available.forEach(addClub);
+        } else {
+            break;
+        }
+    }
+
+    // Fill the remaining slots with a random draw from this and all lower leagues.
+    const remainingSlots = config.size - selected.length;
+    if (remainingSlots > 0) {
+        const pool = [];
+        const seen = new Set();
+        for (let i = leagueIndex; i < config.leagues.length; i++) {
+            const league = dLeagues.find(l => l.name === config.leagues[i]);
+            if (!league) continue;
+            league.clubs.forEach(club => {
+                if (!selectedNames.has(club.name) && !seen.has(club.name)) {
+                    seen.add(club.name);
+                    pool.push(club);
+                }
+            });
+        }
+        const shuffledPool = pool.sort(() => Math.random() - 0.5);
+        for (let i = 0; i < remainingSlots && i < shuffledPool.length; i++) {
+            addClub(shuffledPool[i]);
+        }
+    }
+
+    if (selected.length !== config.size) {
+        console.warn(`Cup ${cupName} could only field ${selected.length}/${config.size} participants.`);
+    }
+    return selected;
+}
+
 dTournaments = [
     // DFB Pokal (Germany): Includes Bundesliga, 2. Bundesliga, 3. Bundesliga, and some lower-tier clubs
-    new Cup("DFB Pokal", [...dLeagues[0].clubs, ...dLeagues[1].clubs, ...dLeagues[2].clubs, ...dClubs.slice(180, 198).sort(() => Math.random() - 0.5).slice(0, 8)], false, "Germany"),
+    new Cup("DFB Pokal", buildCupParticipants("DFB Pokal"), false, "Germany"),
 
     // Hrvatski Nogometni Kup (Croatia): Includes 1.HNL, 2.HNL, and 3.HNL clubs, trimmed to 16 participants (power of two)
-    new Cup("Hrvatski Nogometni Kup", [...dLeagues[4].clubs, ...dLeagues[5].clubs, ...dLeagues[6].clubs].slice(0, 16), false, "Croatia"),
+    new Cup("Hrvatski Nogometni Kup", buildCupParticipants("Hrvatski Nogometni Kup"), false, "Croatia"),
 
     // Copa del Rey (Spain): Includes Primera División and Segunda División clubs, trimmed to 32 participants (power of two)
-    new Cup("Copa del Rey", [...dLeagues[7].clubs, ...dLeagues[8].clubs].slice(0, 32), false, "Spain"),
+    new Cup("Copa del Rey", buildCupParticipants("Copa del Rey"), false, "Spain"),
 
     // FA Cup (England): Includes Premier League, Championship, and League One clubs, trimmed to 64 participants (power of two)
-    new Cup("FA Cup", [...dLeagues[9].clubs, ...dLeagues[10].clubs, ...dLeagues[11].clubs].slice(0, 64), false, "England"),
+    new Cup("FA Cup", buildCupParticipants("FA Cup"), false, "England"),
 
     // Coppa Italia (Italy): Includes Serie A and Serie B clubs, trimmed to 32 participants (power of two)
-    new Cup("Coppa Italia", [...dLeagues[12].clubs, ...dLeagues[13].clubs].slice(0, 32), false, "Italy"),
+    new Cup("Coppa Italia", buildCupParticipants("Coppa Italia"), false, "Italy"),
 
-    // Coupe de France (France): Includes Ligue 1, Ligue 2, and Ligue 3 clubs, trimmed to 64 participants (power of two)
-    new Cup("Coupe de France", [...dLeagues[15].clubs, ...dLeagues[16].clubs, ...dLeagues[17].clubs].slice(0, 32), false, "France"),
+    // Coupe de France (France): Includes Ligue 1, Ligue 2, and Ligue 3 clubs, trimmed to 32 participants (power of two)
+    new Cup("Coupe de France", buildCupParticipants("Coupe de France"), false, "France"),
 ];
 
 clPool = [ //ratings updated 26
