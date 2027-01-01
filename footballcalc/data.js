@@ -483,9 +483,9 @@ dLeagues=[
     new League("Ligue 2", Array.from({ length: 18 }, (_, i) => dClubs[i + 336]),0,[1,2],[3],[17,18],[16],[],[],[],"FRA",2),
     new League("Ligue 3", Array.from({ length: 16 }, (_, i) => dClubs[i + 354]),0,[1,2],[3],[15,16],[],[],[],[],"FRA",3,true,2,false), //unplayable
     new League("Eredivisie", Array.from({ length: 18 }, (_, i) => dClubs[i + 144]),0,[],[],[17,18],[16],[1,2],[3,4],[5,6,7,8],"NED",1),
-    new League("Eerste Divisie", Array.from({ length: 20 }, (_, i) => dClubs[i + 368]),0,[1,2],[3],[19,20],[18],[],[],[],"NED",2,true,2,false), //unplayable
+    new League("Eerste Divisie", Array.from({ length: 20 }, (_, i) => dClubs[i + 370]),0,[1,2],[3],[19,20],[18],[],[],[],"NED",2,true,2,false), //unplayable
     new League("Süper Lig", Array.from({ length: 18 }, (_, i) => dClubs[i + 162]),0,[],[],[16,17,18],[],[1,2],[3],[4],"TUR",1),
-    new League("1. Lig", Array.from({ length: 20 }, (_, i) => dClubs[i + 388]),0,[1,2,3],[],[18,19,20],[],[],[],[],"TUR",2,true,2,false), //unplayable
+    new League("1. Lig", Array.from({ length: 20 }, (_, i) => dClubs[i + 390]),0,[1,2,3],[],[18,19,20],[],[],[],[],"TUR",2,true,2,false), //unplayable
     new League("Champions League",Array.from({ length: 36 }, (_, i) => dClubs[i]),8,[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16],[],[],[],[],[],[],"UCL",1,false,1,true,16),
     new League("Europa League",Array.from({ length: 36 }, (_, i) => dClubs[i+36]),8,[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16],[],[],[],[],[],[],"UEL",1,false,1,true,16),
     new League("Conference League",Array.from({ length: 36 }, (_, i) => dClubs[i+36]),8,[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16],[],[],[],[],[],[],"UCoL",1,false,1,true,16)
@@ -778,13 +778,13 @@ function onStartYearUpdated(year){
             dLeagues[16].replaceClub(dClubs.find(c => c.name === "Metz"), dClubs.find(c => c.name === "Saint-Etienne"));
             dLeagues[16].replaceClub(dClubs.find(c => c.name === "Paris FC"), dClubs.find(c => c.name === "Reims"));
             //relegations
-            dLeagues[16].replaceClub(dClubs.find(c => c.name === "Bastia"), dClubs.find(c => c.name === "Concarneau"));
-            dLeagues[16].replaceClub(dClubs.find(c => c.name === "Quevilly"), dClubs.find(c => c.name === "Nancy"));
+            dLeagues[16].replaceClub(dClubs.find(c => c.name === "Caen"), dClubs.find(c => c.name === "Concarneau"));
+            dLeagues[16].replaceClub(dClubs.find(c => c.name === "Le Puy"), dClubs.find(c => c.name === "Mans"));
         //LIGUE 3
         dClubs.find(c => c.name === "Nancy").addTrophy(dLeagues[17].name+" Champion", 25);
             //promotions
-            dLeagues[17].replaceClub(dClubs.find(c => c.name === "Concarneau"), dClubs.find(c => c.name === "Bastia"));
-            dLeagues[17].replaceClub(dClubs.find(c => c.name === "Nancy"), dClubs.find(c => c.name === "Quevilly"));
+            dLeagues[17].replaceClub(dClubs.find(c => c.name === "Concarneau"), dClubs.find(c => c.name === "Caen"));
+            dLeagues[17].replaceClub(dClubs.find(c => c.name === "Mans"), dClubs.find(c => c.name === "Le Puy"));
         //EREDIVISIE
         dClubs.find(c => c.name === "PSV").addTrophy(dLeagues[18].name+" Champion", 25);
             //relegations

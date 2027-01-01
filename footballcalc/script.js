@@ -414,28 +414,49 @@ class League {
     }
 
     replaceClub(oldClub,newClub){
-        let index = this.clubs.indexOf(oldClub);
+        if (!oldClub || !newClub) {
+            if(debug_log_everything)console.warn(this.name+": Ignored invalid club replacement");
+            return false;
+        }
+        const index = this.clubs.indexOf(oldClub);
+        if (index === -1 || this.clubs.some(c => c.name === newClub.name)) {
+            if(debug_log_everything)console.warn(this.name+": Could not replace "+oldClub.name + " with "+newClub.name);
+            return false;
+        }
         this.clubs[index] = newClub;
         newClub.initializeLeagueStats(this.name);
         newClub.currentLeagueLevel = this.level;
         this.matchplan = this.generateMatchplan();//this line probably should be done somewhere else later
         this.sortedClubs = this.init_sortedClubs(this.clubs);//so should this
         if(debug_log_everything)console.log(this.name+": Replaced "+oldClub.name + " with "+newClub.name);
+        return true;
     }
 
     removeClub(club){
-        let index = this.clubs.indexOf(club);
+        const index = this.clubs.indexOf(club);
+        if (index === -1) {
+            if(debug_log_everything)console.warn(this.name+": Could not remove "+club?.name);
+            return false;
+        }
         this.clubs.splice(index,1);
         this.matchplan = this.generateMatchplan();//this line probably should be done somewhere else later
         this.sortedClubs = this.init_sortedClubs(this.clubs);//so should this
         if(debug_log_everything)console.log(this.name+": Removed "+club.name);
+        return true;
     }
 
     addClub(club){
+        if (!club || this.clubs.some(c => c.name === club.name)) {
+            if(debug_log_everything)console.warn(this.name+": Ignored duplicate club "+(club?.name));
+            return false;
+        }
         this.clubs.push(club);
+        club.initializeLeagueStats(this.name);
+        club.currentLeagueLevel = this.level;
         this.matchplan = this.generateMatchplan();//this line probably should be done somewhere else later
         this.sortedClubs = this.init_sortedClubs(this.clubs);//so should this
         if(debug_log_everything)console.log(this.name+": Added "+club.name);
+        return true;
     }
 
     fullSimulation(randomness) { // randomness param kept for API compatibility
@@ -827,18 +848,24 @@ class SeasonManager {
 
     recordHistoricalPositions() {
         dLeagues.forEach(league => {
+            const seenClubs = new Set();
             league.clubs.forEach(club => {
+                // Guard against legacy saves where the same club can exist in two leagues.
+                if (seenClubs.has(club.name)) return;
+                seenClubs.add(club.name);
+
                 if (!club.historicalPositions[league.name]) {
                     club.historicalPositions[league.name] = [];
                 }
-                const posAtSeasonEnd = club.seasonalPositions[league.name]
+                let posAtSeasonEnd = club.seasonalPositions[league.name]
                     ? club.seasonalPositions[league.name][club.seasonalPositions[league.name].length - 1]
                     : league.sortedClubs.findIndex(c => c.name === club.name) + 1;
+                if (!(posAtSeasonEnd >= 1)) posAtSeasonEnd = league.clubs.length;
 
                 club.historicalPositions[league.name].push(posAtSeasonEnd);
 
                 if (league.association != "UCL" && league.association != "UEL" && league.association != "UCoL") {
-                    club.historicalPositionsMainLeague.push([club.currentLeagueLevel, posAtSeasonEnd]);
+                    club.historicalPositionsMainLeague.push([league.level, posAtSeasonEnd]);
                 }
             });
         });
@@ -878,7 +905,6 @@ class SeasonManager {
                 currentLeague.removeClub(club);
                 higherLeague.addClub(club);
                 club.hardcodedRating = Math.min(club.hardcodedRating + 15, promotionCap);
-                club.currentLeagueLevel--;
                 club.justGotPromoted = true;
             });
         }
@@ -890,7 +916,6 @@ class SeasonManager {
                 currentLeague.removeClub(club);
                 lowerLeague.addClub(club);
                 club.hardcodedRating -= 16;
-                club.currentLeagueLevel++;
                 club.justGotRelegated = true;
             });
         }
@@ -981,11 +1006,9 @@ class SeasonManager {
 
                         //give the promoting club a rating upgrade, as e.g. new sponsors might be interested in it or whatever #rating_update
                         clubB.hardcodedRating = Math.min(clubB.hardcodedRating + 15, playoffCap);
-                        clubB.currentLeagueLevel--;
                         clubB.justGotPromoted = true;
                         //give the relegated club a rating downgrade, as e.g. players leave, sponsors jump off or whatever #rating_update
                         clubA.hardcodedRating-=16;
-                        clubA.currentLeagueLevel++;
                         clubA.justGotRelegated = true;
                         
                         console.log("%c"+clubB.name + " won the playoffs. " + clubA.name + " was relegated.","color:cyan")
@@ -3875,24 +3898,9 @@ function drawDiagramDividingLines(ctx, canvasElement, rawData, padding, height, 
     ctx.strokeStyle = '#e0a4a4ff';
 
     if (diagram_dividing_lines === "horizontal") {
-        const maxByGroup = {};
-        const minByGroup = {};
-        rawData.forEach(([first, second]) => {
-            if (!maxByGroup[first] || second > maxByGroup[first]) maxByGroup[first] = second;
-            if (!minByGroup[first] || second < minByGroup[first]) minByGroup[first] = second;
-        });
-
-        const sortedGroups = Object.keys(maxByGroup).sort((a, b) => a - b);
-        sortedGroups.forEach((group, index) => {
-            const max = maxByGroup[group];
-            const nextGroup = sortedGroups[index + 1];
-            const prevGroup = sortedGroups[index - 1];
-            const min = nextGroup ? minByGroup[nextGroup] : null;
-            const prevMax = prevGroup ? maxByGroup[prevGroup] : null;
-            if (min === null || max === null) return;
-
-            let y = max + min / 2 + prevMax;
-            y = padding + ((y - minValue) / valueRange) * height;
+        const { boundaries } = getHistoricalLevelLayout(rawData);
+        boundaries.forEach(boundary => {
+            const y = padding + ((boundary - minValue) / valueRange) * height;
             ctx.beginPath();
             ctx.moveTo(0, y);
             ctx.lineTo(canvasElement.width, y);
@@ -3975,44 +3983,47 @@ function showHistoricalDiagram(club) {
     canvas.style.margin = '0 auto';
     contentDiv.appendChild(canvas);
 
-    const rawData = club.historicalPositionsMainLeague;
+    const rawData = getValidHistoricalEntries(club.historicalPositionsMainLeague);
     const data = transformHistoricalArray(rawData);
     drawHistoricalLineDiagram(data, rawData, canvas);
 }
 
+function getValidHistoricalEntries(rawData) {
+    if (!Array.isArray(rawData)) return [];
+    return rawData
+        .map(entry => Array.isArray(entry) ? [Number(entry[0]), Number(entry[1])] : null)
+        .filter(entry => entry && Number.isFinite(entry[0]) && entry[0] >= 1 && Number.isFinite(entry[1]) && entry[1] >= 1);
+}
+
+function getHistoricalLevelLayout(rawData) {
+    const entries = getValidHistoricalEntries(rawData);
+    const maxByLevel = new Map();
+    entries.forEach(([level, position]) => {
+        const currentMax = maxByLevel.get(level);
+        if (currentMax === undefined || position > currentMax) {
+            maxByLevel.set(level, position);
+        }
+    });
+
+    const levels = [...maxByLevel.keys()].sort((a, b) => a - b);
+    const offsets = new Map();
+    const boundaries = [];
+    let cumulativeMax = 0;
+
+    levels.forEach((level, index) => {
+        offsets.set(level, cumulativeMax);
+        cumulativeMax += maxByLevel.get(level);
+        // Boundaries sit halfway between the last slot of one division and the first of the next.
+        if (index < levels.length - 1) boundaries.push(cumulativeMax + 0.5);
+    });
+
+    return { levels, offsets, boundaries };
+}
+
 function transformHistoricalArray(arr) {
-    // Group by first value and find max second value for each group
-    const maxByGroup = {};
-    
-    // First pass: find max raw values for each group
-    arr.forEach(([first, second]) => {
-        if (!maxByGroup[first] || second > maxByGroup[first]) {
-            maxByGroup[first] = second;
-        }
-    });
-    
-    // Second pass: calculate cumulative max values
-    const cumulativeMax = {};
-    const sortedKeys = Object.keys(maxByGroup).map(Number).sort((a, b) => a - b);
-    
-    sortedKeys.forEach(key => {
-        if (key === 1) {
-            cumulativeMax[key] = maxByGroup[key];
-        } else {
-            const prevMax = cumulativeMax[key - 1] || 0;
-            cumulativeMax[key] = maxByGroup[key] + prevMax;
-        }
-    });
-    
-    // Transform each element
-    return arr.map(([first, second]) => {
-        if (first === 1) {
-            return second;
-        } else {
-            const prevGroupCumulativeMax = cumulativeMax[first - 1] || 0;
-            return second + prevGroupCumulativeMax;
-        }
-    });
+    const entries = getValidHistoricalEntries(arr);
+    const { offsets } = getHistoricalLevelLayout(entries);
+    return entries.map(([level, position]) => position + (offsets.get(level) || 0));
 }
 
 
