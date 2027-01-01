@@ -31,6 +31,7 @@ let loadedLeagues; //initialized at bottom (later dynamically), stores the leagu
 let loadedCups; //initialized at bottom (later dynamically), stores the leagues the game will cycle through
 let activeLeague; //the league thats currently selected, used to dropdown.value
 let finshedLeagues = [];
+let autoSkipped = []; //names of loaded competitions whose matchdays/rounds are simulated automatically
 
 let seasonCalendar; //stores the one Object of the Calendar class
 let seasonManager;
@@ -1241,6 +1242,153 @@ async function calculateInput() {
     matchesCalculated(league);
 }
 
+function isAutoSkipped(competitionOrName) {
+    const name = typeof competitionOrName === "string" ? competitionOrName : competitionOrName?.name;
+    return !!name && autoSkipped.includes(name);
+}
+
+function getCompetitionByName(name) {
+    return dLeagues.find(league => league.name === name) ||
+           dTournaments.find(tournament => tournament.name === name);
+}
+
+// Silently play one matchday of a loaded league (used when the league is auto-skipped).
+// Mirrors calculateInput() without the DOM inputs or penalty popups.
+function autoSimulateLeagueMatchday(league) {
+    const matchesAmntMatchday = league.isInKnockoutPhase
+        ? league.knockoutTeamsList.length / 2
+        : league.clubs.length / 2;
+    let remainingMatches = matchesAmntMatchday;
+    const todaysMatches = [];
+    const todaysWinnerNames = [];
+
+    while (remainingMatches > 0) {
+        const match = league.matchplan[league.lastShownMatchIndex];
+        let homeClub = null;
+        let awayClub = null;
+        try {
+            if (!match || !match[0] || !match[1]) throw new Error("Missing match entry");
+            homeClub = findClubObjByName(match[0].name);
+            awayClub = findClubObjByName(match[1].name);
+            if (!homeClub || !awayClub) throw new Error("Club not found");
+        } catch (error) {
+            if (debug_log_everything) console.error(`[Auto-skip] Error at match ${league.lastShownMatchIndex}:`, error);
+            break;
+        }
+
+        league.lastShownMatchIndex += 1;
+        remainingMatches -= 1;
+
+        const { homeGoals, awayGoals } = simulateMatchGoals(homeClub.hardcodedRating, awayClub.hardcodedRating);
+
+        if (homeGoals > awayGoals) {
+            todaysWinnerNames.push(homeClub.name);
+        } else if (awayGoals > homeGoals) {
+            todaysWinnerNames.push(awayClub.name);
+        } else if (league.isInKnockoutPhase) {
+            // Auto-resolve knockout draws like a penalty shootout (weighted by rating)
+            const winner = Math.random() < homeClub.hardcodedRating / (homeClub.hardcodedRating + awayClub.hardcodedRating)
+                ? homeClub : awayClub;
+            todaysWinnerNames.push(winner.name);
+        }
+
+        todaysMatches.push(new Match(homeClub, awayClub, homeGoals, awayGoals, league.name));
+    }
+
+    league.matchdaysPlayed += 1;
+
+    todaysMatches.forEach(match => match.handleMatch());
+    const sortedClubs = sortLeagueClubs(league);
+    advanceKnockoutPhase(league, sortedClubs, todaysWinnerNames, todaysMatches);
+    league.updateStats(sortedClubs);
+}
+
+// Silently play the current round of a loaded cup (used when the cup is auto-skipped).
+function autoSimulateCupRound(cup) {
+    if (cup.remainingClubs.length <= 1 || cup.matchplan.length === 0) return;
+
+    const clubsToKickOut = [];
+    const roundMatches = [];
+    const roundLabel = getCupRoundLabel(cup.remainingClubs.length);
+
+    for (const [homeClub, awayClub] of cup.matchplan) {
+        if (!homeClub || !awayClub) continue;
+
+        const { homeGoals, awayGoals } = simulateMatchGoals(homeClub.hardcodedRating, awayClub.hardcodedRating);
+        let winner;
+        let penalties = false;
+        if (homeGoals > awayGoals) {
+            winner = homeClub;
+        } else if (awayGoals > homeGoals) {
+            winner = awayClub;
+        } else {
+            penalties = true;
+            winner = Math.random() < homeClub.hardcodedRating / (homeClub.hardcodedRating + awayClub.hardcodedRating)
+                ? homeClub : awayClub;
+        }
+
+        clubsToKickOut.push(winner === homeClub ? awayClub : homeClub);
+        roundMatches.push({ home: homeClub, away: awayClub, homeGoals, awayGoals, winner, penalties });
+    }
+
+    cup.rounds.push({ label: roundLabel, matches: roundMatches });
+    clubsToKickOut.forEach(clubToKick => {
+        cup.remainingClubs = cup.remainingClubs.filter(club => club !== clubToKick);
+    });
+
+    if (isPowerOfTwo(cup.remainingClubs.length) && cup.remainingClubs.length >= 2) {
+        cup.drawNewRound();
+    } else if (cup.remainingClubs.length === 1) {
+        const winner = cup.remainingClubs[0];
+        winner.addTrophy(`${cup.name} Winner`, currentYear + 1);
+        console.log(winner.name + " wins the cup!");
+        winner.hardcodedRating += 8;
+    } else {
+        throw new Error("Cup has an invalid number of clubs left!");
+    }
+}
+
+// Shows the current calendar entry, auto-playing any auto-skipped entries until
+// either a playable competition is reached or the season ends.
+function enterCalendarCompetition(first = false) {
+    while (true) {
+        if (seasonCalendar.calendarIndex >= seasonCalendar.Calendar.length) {
+            seasonOver();
+            return false;
+        }
+
+        activeLeagueName = seasonCalendar.Calendar[seasonCalendar.calendarIndex];
+        activeLeague = getCompetitionByName(activeLeagueName);
+        if (!activeLeague) {
+            throw new Error(`League/Cup ${activeLeagueName} not found.`);
+        }
+
+        if (!isAutoSkipped(activeLeague)) {
+            if (activeLeague instanceof League) {
+                showMatches(activeLeague.name);
+                updateTabel(activeLeague.getSortedClubs(), activeLeague);
+            } else {
+                switchToCup(activeLeague);
+            }
+            switchToNextInput(first);
+            return true;
+        }
+
+        if (activeLeague instanceof League) {
+            autoSimulateLeagueMatchday(activeLeague);
+        } else {
+            autoSimulateCupRound(activeLeague);
+        }
+
+        seasonCalendar.calendarIndex += 1;
+        if (seasonCalendar.calendarIndex >= seasonCalendar.Calendar.length) {
+            seasonOver();
+            return false;
+        }
+        activeLeague.crntweek += 1;
+    }
+}
+
 function matchesCalculated(lastLeague,leagueDone=false) {
     if(debug_log_everything)console.log("huh")
     seasonCalendar.calendarIndex+=1;
@@ -1261,27 +1409,10 @@ function matchesCalculated(lastLeague,leagueDone=false) {
     //continue if not
     lastLeague.crntweek +=1;
 
-    activeLeagueName = seasonCalendar.Calendar[seasonCalendar.calendarIndex];
-    activeLeague = dLeagues.find(league => league.name === activeLeagueName);
-    if(!activeLeague){ //IF NOT A LEAGUE, LOOK FOR TORNAMENT INSTEAD
-        activeLeague = dTournaments.find(tournament => tournament.name === activeLeagueName);
-        if(!activeLeague){ //if also not a tournament... idk... lick my balls cuz idk how that got into the calendar then...
-            throw new Error(`League/Cup ${activeLeagueName} not found.`);
-        }
-        //run this if it is a cup
-        switchToCup(activeLeague);
-    }
-    else{
-        //or run this if it is a league
-        showMatches(activeLeague.name);
-        updateTabel(activeLeague.getSortedClubs(),activeLeague)
-    }
-
-    switchToNextInput(false);
-
+    const showingPlayableCompetition = enterCalendarCompetition(false);
 
     // every time the button was pressed, save it to local storage
-    if(savingEnabled) saveToStorage();
+    if(showingPlayableCompetition && savingEnabled) saveToStorage();
 }
 
 function createMatchInputRow(homeClub, awayClub, homeDefaultGoals = 0, awayDefaultGoals = 0) {
@@ -1400,6 +1531,7 @@ function showMatches(leagueName) {
     simulationButton.onclick = simulateAll;
     simulationButton.disabled = false;
     container.appendChild(simulationButton);
+    container.appendChild(createAutoSkipButton());
 }
 
 function updateDropdownOptions(){
@@ -1988,6 +2120,8 @@ async function startNewSeasonWithInternationalLeagues() {
     // Blend in/out elements
     document.getElementById("LeagueDropdown2").style.display = "none";
     document.getElementById("nextSeasonButton").style.display = "none";
+    const seasonOverAutoSkip = document.getElementById("seasonOverAutoSkipButton");
+    if (seasonOverAutoSkip) seasonOverAutoSkip.style.display = "none";
 
     // 2. Add error handling
     try {
@@ -2005,25 +2139,8 @@ async function startNewSeasonWithInternationalLeagues() {
             seasonCalendar.spreadIntoCalendar(cup.name, cup.totalRounds);
         });
 
-        // Get first league in calendar
-        activeLeagueName = seasonCalendar.Calendar[seasonCalendar.calendarIndex];
-        activeLeague = dLeagues.find(league => league.name === activeLeagueName) ||
-                      dTournaments.find(cup => cup.name === activeLeagueName);
-
-        if (!activeLeague) {
-            throw new Error(`Could not find league/cup: ${activeLeagueName}`);
-        }
-
-        // Show appropriate matches
-        if (activeLeague instanceof League) {
-            showMatches(activeLeague.name);
-            updateTabel(activeLeague.getSortedClubs(), activeLeague);
-        } else {
-            switchToCup(activeLeague);
-        }
-
         dropdown.style.display = "none";
-        switchToNextInput(true);
+        enterCalendarCompetition(true);
 
     } catch (error) {
         console.error("Season transition failed:", error);
@@ -2049,6 +2166,7 @@ function seasonOver() {
     document.querySelectorAll(".gameButton").forEach(button => button.style.display = "none");
     document.getElementById("inputContainer").style.display = "none";
     document.getElementById("nextSeasonButton").style.display = "inline";
+    ensureSeasonOverAutoSkipButton();
 }
 
 function newSeasonConfirm(){
@@ -2331,6 +2449,7 @@ function showCupMatches(cup) {
     simulationButton.innerText = "Simulate All";
     simulationButton.onclick = simulateAll;
     inputContainer.appendChild(simulationButton);
+    inputContainer.appendChild(createAutoSkipButton());
 }
 
 function toggleSaving(){
@@ -2341,6 +2460,142 @@ function toggleSaving(){
     else{
         savingEnabled = true;
         document.getElementById("savingIndicator").querySelector("img").src = "assets/images/saving_enabled.png"
+    }
+}
+
+function applyAutoSkipToCurrent() {
+    if (!seasonCalendar || !activeLeague) return false;
+    if (seasonCalendar.calendarIndex >= seasonCalendar.Calendar.length) return false;
+    if (activeLeague !== getCompetitionByName(seasonCalendar.Calendar[seasonCalendar.calendarIndex])) return false;
+    if (!isAutoSkipped(activeLeague)) return false;
+
+    if (activeLeague instanceof League) {
+        autoSimulateLeagueMatchday(activeLeague);
+        updateTabel(activeLeague.getSortedClubs(), activeLeague);
+    } else {
+        autoSimulateCupRound(activeLeague);
+    }
+
+    const completedCompetition = activeLeague;
+    matchesCalculated(completedCompetition);
+    return true;
+}
+
+function getAutoSkipButtonLabel() {
+    const count = autoSkipped.length;
+    return count > 0 ? `Auto-Skip (${count} active)` : "Auto-Skip";
+}
+
+function refreshAutoSkipButtonLabels() {
+    document.querySelectorAll(".autoSkipButton").forEach(btn => {
+        btn.textContent = getAutoSkipButtonLabel();
+    });
+}
+
+function createAutoSkipButton(extraClass = "") {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.classList.add("autoSkipButton");
+    if (extraClass) btn.classList.add(extraClass);
+    btn.title = "Choose which loaded competitions are simulated automatically";
+    btn.textContent = getAutoSkipButtonLabel();
+    btn.onclick = openAutoSkipSettings;
+    return btn;
+}
+
+function ensureSeasonOverAutoSkipButton() {
+    let btn = document.getElementById("seasonOverAutoSkipButton");
+    if (!btn) {
+        btn = createAutoSkipButton("seasonOverAutoSkip");
+        btn.id = "seasonOverAutoSkipButton";
+        const nextBtn = document.getElementById("nextSeasonButton");
+        if (nextBtn && nextBtn.parentNode) nextBtn.parentNode.insertBefore(btn, nextBtn.nextSibling);
+        else document.body.appendChild(btn);
+    }
+    btn.style.display = "inline-block";
+    refreshAutoSkipButtonLabels();
+}
+
+function openAutoSkipSettings() {
+    const competitions = [...(loadedLeagues || []), ...(loadedCups || [])];
+
+    const container = document.createElement('div');
+    container.style.textAlign = 'left';
+    container.style.maxHeight = '55vh';
+    container.style.overflowY = 'auto';
+    container.style.padding = '0 6px';
+    container.style.fontFamily = "'Old Sans Serif', sans-serif";
+    container.style.fontSize = '15px';
+
+    if (competitions.length === 0) {
+        const empty = document.createElement('div');
+        empty.textContent = 'No loaded competitions yet.';
+        empty.style.fontSize = '15px';
+        empty.style.padding = '10px';
+        empty.style.textAlign = 'center';
+        container.appendChild(empty);
+    } else {
+        competitions.forEach(competition => {
+            const row = document.createElement('label');
+            row.style.display = 'flex';
+            row.style.alignItems = 'center';
+            row.style.gap = '10px';
+            row.style.padding = '8px 6px';
+            row.style.cursor = 'pointer';
+            row.style.borderBottom = '1px solid #909090';
+            row.style.fontSize = '15px';
+            row.style.lineHeight = '1.2';
+            row.style.fontWeight = 'normal';
+
+            const checkbox = document.createElement('input');
+            checkbox.type = 'checkbox';
+            checkbox.classList.add('win95-checkbox');
+            checkbox.style.flexShrink = '0';
+            checkbox.checked = isAutoSkipped(competition);
+            checkbox.addEventListener('change', () => {
+                if (checkbox.checked) {
+                    if (!autoSkipped.includes(competition.name)) autoSkipped.push(competition.name);
+                } else {
+                    autoSkipped = autoSkipped.filter(name => name !== competition.name);
+                }
+                refreshAutoSkipButtonLabels();
+            });
+
+            const labelText = document.createElement('span');
+            labelText.textContent = competition.name;
+            labelText.style.flex = '1';
+            labelText.style.whiteSpace = 'normal';
+
+            row.appendChild(checkbox);
+            row.appendChild(labelText);
+            container.appendChild(row);
+        });
+    }
+
+    createPopup(
+        "Auto-Skip Competitions",
+        "Checked competitions are simulated automatically.",
+        1,
+        ["Done"],
+        [function () {
+            closePopup();
+            const autoAdvanced = applyAutoSkipToCurrent();
+            refreshAutoSkipButtonLabels();
+            const inActiveSeason = seasonCalendar && seasonCalendar.calendarIndex < seasonCalendar.Calendar.length;
+            if (!autoAdvanced && savingEnabled && inActiveSeason) saveToStorage();
+        }],
+        [container]
+    );
+    const popup = document.getElementById('popup');
+    if (popup) {
+        popup.style.width = '420px';
+        popup.style.maxWidth = '92vw';
+        const popupText = popup.querySelector('.popup-text');
+        if (popupText) {
+            popupText.style.fontSize = '15px';
+            popupText.style.marginTop = '8px';
+            popupText.style.marginBottom = '10px';
+        }
     }
 }
 
@@ -2651,6 +2906,7 @@ function migrateLegacySaveToSlot1() {
             userRandomness: parseFloat(localStorage.getItem("FBC_userRandomness") || "13.5"),
             show_color_in_match_list: localStorage.getItem("FBC_show_color_in_match_list") === "true",
             debugFlags: readStorageJSON("FBC_debug_flags", {}),
+            autoSkipped: [],
             trophyWinners: readStorageJSON("FBC_trophyWinners", {})
         }
     };
@@ -2873,6 +3129,7 @@ function serializeGameState() {
             console_tables: debug_console_tables,
             log_everything: debug_log_everything
         },
+        autoSkipped: [...autoSkipped],
         trophyWinners
     };
 }
@@ -3093,6 +3350,7 @@ function restoreGameState(state) {
     debug_console_tables = debugFlags.console_tables || false;
     debug_log_everything = debugFlags.log_everything || false;
 
+    autoSkipped = Array.isArray(state.autoSkipped) ? [...state.autoSkipped] : [];
     trophyWinners = state.trophyWinners || {};
 }
 
@@ -3118,7 +3376,9 @@ function loadFromStorage(slot = activeSaveSlot) {
     document.getElementById('loadButton').style.display = "none";
     document.getElementById('timetravelButton').style.display = "none";
     document.getElementById('datapackButton').style.display = "none";
-    if (activeLeague) {
+    if (seasonCalendar && seasonCalendar.Calendar && seasonCalendar.Calendar.length > 0) {
+        enterCalendarCompetition(false);
+    } else if (activeLeague) {
         if (activeLeague instanceof League) {
             showMatches(activeLeague.name);
             updateTabel(activeLeague.getSortedClubs(), activeLeague);
@@ -4005,27 +4265,8 @@ function startGame() {
         });
     }
 
-    // Get the first item in the calendar (could be a league or a cup)
-    activeLeagueName = seasonCalendar.Calendar[seasonCalendar.calendarIndex];
-
-    // Check if the active item is a league or a cup
-    activeLeague = dLeagues.find(league => league.name === activeLeagueName);
-    if (!activeLeague) {
-        // If it's not a league, it must be a cup
-        activeLeague = dTournaments.find(cup => cup.name === activeLeagueName);
-        if (!activeLeague) {
-            throw new Error(`League/Cup ${activeLeagueName} not found.`);
-        }
-        // If it's a cup, switch to cup mode
-        switchToCup(activeLeague);
-    } else {
-        // If it's a league, show matches and update the table
-        showMatches(activeLeague.name);
-        updateTabel(activeLeague.getSortedClubs(), activeLeague);
-    }
-
     dropdown.style.display = "none";
-    switchToNextInput(true);
+    enterCalendarCompetition(true);
 }
 
 const dropdown = document.getElementById('LeagueDropdown');

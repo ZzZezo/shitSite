@@ -124,6 +124,37 @@ body,html {
   border-style: inset;
 }
 
+.autoSkipButton{
+  display: block;
+  width: 90%;
+  height: 24px;
+  background-color: #C0C0C0;
+  border: 2px outset #808080;
+  border-top: none;
+  color: #000;
+  font-family: 'Old Sans Serif';
+  font-size: 14px;
+  padding: 2px 6px;
+  cursor: pointer;
+  margin-top: -2px;
+}
+
+.autoSkipButton:hover{
+  background-color: #ADADAD;
+}
+
+.autoSkipButton:active{
+  border-style: inset;
+}
+
+.autoSkipButton.seasonOverAutoSkip{
+  display: inline-block;
+  width: 200px;
+  height: 32px;
+  margin: 6px 0 0 21px;
+  border: 2px outset #808080;
+}
+
 #ClubInfoContainer{ 
   margin-top: 0px;
   text-align: center;
